@@ -43,7 +43,7 @@ jobs:
       # Tauri needs the built interface before it compiles.
       - run: npm run build
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       - if: runner.os == 'Windows'
         run: cargo fmt --check
       - if: runner.os == 'Windows'

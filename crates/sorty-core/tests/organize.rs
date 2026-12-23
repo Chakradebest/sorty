@@ -159,7 +159,6 @@ fn never_trashes_the_last_copy() {
     for name in ["1.txt", "2.txt", "3.txt"] {
         write(&world.inbox.join(name), "the same");
     }
-    fs::hard_link(world.inbox.join("1.txt"), world.inbox.join("link to 1.txt")).unwrap();
     world.scan();
     assert_eq!(duplicates(&world).len(), 1);
     let ids: Vec<i64> = ["1.txt", "2.txt", "3.txt"]
@@ -180,6 +179,10 @@ fn never_trashes_the_last_copy() {
             "all copies at once: {result:?}"
         );
     }
+    // A second name isn't a second copy.
+    fs::hard_link(world.inbox.join("1.txt"), world.inbox.join("link to 1.txt")).unwrap();
+    world.scan();
+    assert_eq!(duplicates(&world).len(), 1);
     // The others changed after the search, so what looks like a spare is unique.
     write(&world.inbox.join("2.txt"), "not same");
     write(&world.inbox.join("3.txt"), "elsewise");
@@ -332,6 +335,15 @@ fn activity_lists_what_changed_files() {
 #[test]
 fn settings_change_order_and_hidden_files() {
     let world = World::new(&["b.txt", "a longer name.txt"]);
+    // Written in the same instant, both could be the oldest.
+    let old = SystemTime::now() - Duration::from_secs(3600);
+    let file = fs::File::options()
+        .write(true)
+        .open(world.inbox.join("b.txt"))
+        .unwrap();
+    file.set_modified(old).unwrap();
+    drop(file);
+    world.scan();
     let first = || {
         let request = sorty_core::QueueRequest {
             filter: FileFilter::default(),

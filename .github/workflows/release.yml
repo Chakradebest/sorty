@@ -71,7 +71,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="v$(node -p "require('./package.json').version")"
-          cd installers
+          mkdir files
+          # Linux puts its two kinds in folders of their own.
+          find installers -type f -exec mv -t files {} +
+          cd files
           # Spaces in names become dots on GitHub, so replace them first.
           for file in *\ *; do [ -e "$file" ] && mv "$file" "${file// /-}"; done
           gh release create "$version" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
