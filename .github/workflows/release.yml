@@ -16,8 +16,9 @@ jobs:
         include:
           - os: windows-latest
             name: Windows
-          # One download for both kinds of Mac.
-          - os: macos-latest
+          # One download for both kinds of Mac. Builds on an Intel one, because the wait
+          # for GitHub's others can take hours.
+          - os: macos-26-intel
             name: Mac
             arguments: --target universal-apple-darwin
           # An older Ubuntu, so the result also runs on older systems.
