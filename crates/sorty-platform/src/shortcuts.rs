@@ -67,6 +67,12 @@ fn known_folder(id: &GUID) -> Option<PathBuf> {
     }
 }
 
+/// Also when one of them is written in the old short form, such as `PROGRA~1`.
+fn is_same_program(a: &Path, b: &Path) -> bool {
+    is_same_path(a, b)
+        || matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if is_same_path(&a, &b))
+}
+
 /// False if the shortcut isn't ours or already has this icon.
 fn change(link: &Path, program: &Path, ico: &Path) -> Result<bool> {
     let link = wide(link.as_os_str());
@@ -83,7 +89,7 @@ fn change(link: &Path, program: &Path, ico: &Path) -> Result<bool> {
             std::ptr::null_mut::<WIN32_FIND_DATAW>(),
             SLGP_RAWPATH.0 as u32,
         )?;
-        if !is_same_path(Path::new(&text(&target)), program) {
+        if !is_same_program(Path::new(&text(&target)), program) {
             return Ok(false);
         }
         let mut known = [0u16; 1024];
