@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "src/**",
+      "*.json",
+      "*.ts",
+      "index.html",
+      "src-tauri/*.json",
+      "src-tauri/capabilities/**",
+      "!package-lock.json",
+      "!src/ipc/generated",
+      "!!github"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "css": { "parser": { "tailwindDirectives": true } }
+}

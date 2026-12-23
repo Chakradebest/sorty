@@ -1,0 +1,4 @@
+# The checks compare files byte for byte, so line endings must not change.
+* text=auto eol=lf
+*.png binary
+*.ico binary

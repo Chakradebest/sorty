@@ -1,0 +1,28 @@
+[package]
+name = "sorty"
+description = "Review and organize files, one at a time."
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+# Sorty Light: without the other app icons.
+light = []
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+sorty-core = { path = "../crates/sorty-core" }
+sorty-platform = { path = "../crates/sorty-platform" }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-single-instance = "2.5"
+
+[dev-dependencies]
+ts-rs = "12"
+
+[lints]
+workspace = true

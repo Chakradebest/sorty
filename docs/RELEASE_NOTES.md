@@ -1,0 +1,24 @@
+Pick the file for your computer, open it, and Sorty is ready.
+
+| Your computer | Sorty | Sorty Light |
+|---|---|---|
+| **Windows** 11 or 10 | `Sorty_…_x64-setup.exe` | `Sorty-Light_…_x64-setup.exe` |
+| **Mac**, macOS 14 or later | `Sorty_…_universal.dmg` | `Sorty-Light_…_universal.dmg` |
+| **Linux**, any | `Sorty_…_amd64.AppImage` | `Sorty-Light_…_amd64.AppImage` |
+| **Linux**, Ubuntu or Debian | `Sorty_…_amd64.deb` | `Sorty-Light_…_amd64.deb` |
+
+Sorty Light is a smaller download without glass, effects and the PDF reader.
+
+## The first time you open it
+
+Sorty isn't signed, because certificates cost money, so your computer will warn you
+once.
+
+- **Windows:** choose **More info**, then **Run anyway**.
+- **Mac:** drag Sorty to Applications and open it. When macOS stops it, open
+  **System Settings, Privacy & Security** and choose **Open Anyway**.
+- **Linux AppImage:** right-click the file, open **Properties**, allow it to run as a
+  program, then double-click it.
+
+This is early software. Try it on a folder of copies first. The Mac and Linux versions
+are new and have had much less testing than the Windows one.

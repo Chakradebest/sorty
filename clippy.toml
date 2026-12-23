@@ -1,0 +1,8 @@
+# These replace or delete without asking. Files the user owns go through
+# sorty-platform, whose calls fail instead of overwriting.
+disallowed-methods = [
+  { path = "std::fs::rename", reason = "replaces the destination on Windows; use OpenFile::rename_to" },
+  { path = "std::fs::copy", reason = "replaces the destination; use sorty_platform::copy_new" },
+  { path = "std::fs::remove_file", reason = "deletes permanently; see ARCHITECTURE.md, section 4" },
+  { path = "std::fs::remove_dir_all", reason = "deletes permanently; see ARCHITECTURE.md, section 4" },
+]

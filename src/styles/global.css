@@ -1,0 +1,1057 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Set by lib/narrow.ts. */
+@custom-variant narrow (:root[data-narrow="true"] &);
+
+@layer components {
+  /* In a lower layer, so `absolute` or `fixed` can still override it. */
+  .liquid {
+    position: relative;
+  }
+}
+
+@layer base {
+  html {
+    /* Tailwind sizes are rem, so Windows text scaling carries through. */
+    font-size: 100%;
+  }
+
+  body {
+    font-family: var(--font-text);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--text);
+    /* Lets some of Mica through, so the wallpaper still tints the frame. */
+    background: var(--chrome);
+    cursor: default;
+    user-select: none;
+    overflow: hidden;
+    /* A sideways swipe must never navigate back. */
+    overscroll-behavior: none;
+  }
+
+  /* Without transparency there is no Mica behind the window. */
+  :root[data-transparency="off"] body,
+  :root:not([data-system="Windows"]) body {
+    background: var(--canvas);
+  }
+
+  /* The desktop itself is the backdrop. */
+  :root:is([data-backdrop="wallpaper"], [data-backdrop="live"]) body {
+    background: transparent;
+    /* A soft glow of the background keeps text readable over busy pictures. */
+    text-shadow: 0 0 10px color-mix(in srgb, var(--canvas) 80%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    :root body {
+      background: Canvas;
+    }
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--control-line) transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    color: var(--on-accent);
+    background: var(--accent);
+  }
+
+  input {
+    caret-color: var(--accent);
+    user-select: text;
+  }
+}
+
+/* How far the light inside a pressed bar has spread. Registered so it can animate. */
+@property --reach {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@property --lift {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+/*
+ * Liquid glass. The <Glass> component supplies `--lens`, a filter that bends what
+ * is behind the edge. An even tint keeps text readable over anything; it stops just
+ * short of the rim, which stays clear to show what it bends. DESIGN_SYSTEM.md lists
+ * the behavior this follows.
+ */
+@utility liquid {
+  isolation: isolate;
+  backdrop-filter: var(--lens, var(--blurred) saturate(1.6));
+
+  /* Where glass can't bend. Matches what the lens blurs in glass.tsx. */
+  --blurred: blur(calc(var(--frost, 0.1) * 40px + min(var(--frost, 0.1) * 100px, 10px)));
+  box-shadow: var(--glass-shadow);
+  transition: box-shadow 240ms ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    border-radius: inherit;
+    /* All of the tint behind the line of labels, and little toward the edges. */
+    background: linear-gradient(var(--thin), var(--full) 30%, var(--full) 70%, var(--thin));
+    filter: blur(2px);
+
+    --full: rgb(var(--glass-tint) / var(--glass-needs, var(--glass-clear)));
+    --thin: rgb(
+      var(--glass-tint) /
+      calc(var(--glass-needs, var(--glass-clear)) * var(--glass-edge, 0.25))
+    );
+  }
+
+  &[data-material="frosted"]::before {
+    transition: background-color 160ms ease;
+    background: rgb(var(--glass-tint) / var(--glass-frosted));
+  }
+
+  /* Light catching the rim, brightest where it faces the light and opposite. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: var(--glass-rim);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    opacity: min(1, var(--glass-shine, 1));
+    filter: brightness(max(1, var(--glass-shine, 1)));
+    transition: opacity 240ms ease;
+  }
+
+  /* Behind these lies only the window's soft backdrop, so they can be much clearer,
+     except while a file is dragged beneath them. */
+  :root[data-surface="glass"] &[data-panel="true"]:not(:root[data-beneath="true"] .app-sidebar) {
+    /* Frost scatters light, so it is milky as well as blurred. */
+    --glass-needs: calc(var(--glass-panel) + (0.94 - var(--glass-panel)) * var(--frost, 0));
+    --glass-frosted: var(--glass-needs);
+  }
+
+  /* The backdrop is so soft that bending it can't be seen, and doing it for panes this
+     large costs most of every frame. Only the sidebar does it, for a file beneath. */
+  :root[data-surface="glass"] &[data-panel="true"] {
+    backdrop-filter: none;
+  }
+
+  /* The wallpaper has shapes sharp enough to see, but a plain blur does for them. What
+     is really behind the window is blurred by live_glass.hlsl. */
+  :root[data-surface="glass"][data-backdrop="wallpaper"] &[data-panel="true"] {
+    backdrop-filter: blur(calc(var(--frost, 0) * 24px));
+  }
+
+  :root[data-surface="glass"][data-beneath="true"] &[data-panel="true"].app-sidebar {
+    backdrop-filter: var(--lens, var(--blurred));
+  }
+
+  /* Parts of the window only become panes when everything is glass. */
+  :root:not([data-surface="glass"]) &[data-panel="true"] {
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    outline: none;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  :root[data-focused="false"] & {
+    --shade: 0.4;
+
+    &::after {
+      opacity: 0.45;
+    }
+  }
+
+  :root[data-surface="frosted"] & {
+    backdrop-filter: blur(28px) saturate(1.6);
+    box-shadow: var(--float-shadow);
+    outline: 1px solid var(--line);
+
+    &::before {
+      inset: 0;
+      filter: none;
+      background: rgb(var(--glass-tint) / var(--glass-frosted));
+    }
+
+    &::after {
+      display: none;
+    }
+  }
+
+  :root[data-surface="solid"] & {
+    background: var(--raised);
+    backdrop-filter: none;
+    box-shadow: var(--float-shadow);
+    outline: 1px solid var(--line);
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    background: var(--raised);
+    backdrop-filter: none;
+    outline: 1px solid var(--text);
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+    backdrop-filter: none;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+}
+
+/* A bar gives a little where it is pressed, and springs back. */
+@utility liquid-bar {
+  transform-origin: var(--at-x, 50%) var(--at-y, 50%);
+  transition:
+    transform 520ms var(--ease-liquid),
+    box-shadow 240ms ease,
+    --reach 700ms var(--ease-out);
+
+  /* For the light and the droplet inside. */
+  &[data-pressed="true"] {
+    --swell: scale(1.05, 1.12);
+    --glow: 1;
+    --reach: 160%;
+  }
+
+  /* Slid along, the droplet lifts off the bar. */
+  &[data-sliding="true"] {
+    --swell: scale(1.16, 1.3);
+    --droplet: var(--droplet-lifted);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-pressed="true"] {
+      transform: scale(1.03, 0.97);
+      transition-duration: 160ms, 240ms, 420ms;
+    }
+  }
+}
+
+/* Light starts under the pointer and spreads through the whole bar. */
+@utility inner-light {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: var(--glow, 0);
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--at-x, 50%) var(--at-y, 50%),
+    var(--glass-light),
+    transparent var(--reach)
+  );
+  transition: opacity 420ms ease;
+
+  :root:not([data-surface="glass"]) & {
+    display: none;
+  }
+}
+
+/* A drop of thicker glass under the button in use; <GlassBar> moves it. */
+@utility droplet {
+  position: absolute;
+  inset-block: 0.375rem;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--droplet);
+  box-shadow: var(--droplet-shadow);
+  contain: layout style;
+  transition:
+    opacity 140ms ease,
+    transform 480ms var(--ease-liquid),
+    background-color 140ms ease;
+
+  &[data-visible="true"] {
+    opacity: 1;
+  }
+
+  &[data-commits="true"] {
+    --swell: scale(1.08, 1.16);
+  }
+
+  &[data-commits="true"][data-action="keep"] {
+    background: color-mix(in oklch, var(--keep) 30%, transparent);
+  }
+
+  &[data-commits="true"][data-action="later"] {
+    background: color-mix(in oklch, var(--later) 30%, transparent);
+  }
+
+  :root:not([data-surface="glass"]) & {
+    background: var(--hover);
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: var(--swell, none);
+  }
+
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* A button in a GlassBar. The droplet shows hovering and pressing. */
+@utility action-button {
+  position: relative;
+  display: flex;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding-inline: 0.875rem;
+  font-weight: var(--font-weight-strong);
+  transition: transform 420ms var(--ease-liquid);
+
+  :root[data-narrow="true"] & {
+    padding-inline: 0.625rem;
+  }
+
+  [data-shape="icons"] > & {
+    width: 2.75rem;
+    padding-inline: 0;
+  }
+
+  [data-shape="docked"] > & {
+    flex: 0 1 9rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-under="true"] {
+      transform: scale(1.06);
+    }
+  }
+}
+
+/* Only the icons, with the label for tooltips and screen readers. */
+@utility action-label {
+  [data-shape="icons"] > button > & {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A folder to throw files into; see pockets.tsx. */
+@utility pocket {
+  display: flex;
+  height: 3.25rem;
+  min-width: 0;
+  max-width: 13rem;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: var(--radius-card);
+  padding-inline: 0.75rem;
+  background: var(--raised);
+  outline: 1px solid var(--line);
+  transition:
+    transform 420ms var(--ease-liquid),
+    background-color 140ms ease;
+
+  &:hover {
+    background: color-mix(in oklch, var(--accent) 8%, var(--raised));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+
+  &[data-suggested="true"] {
+    outline: 2px solid var(--accent);
+  }
+
+  &[data-open="true"] {
+    background: color-mix(in oklch, var(--accent) 18%, var(--raised));
+    outline: 2px solid var(--accent);
+    transform: translateY(-4px) scale(1.06);
+  }
+}
+
+@utility pocket-folder {
+  position: relative;
+  width: 1.75rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+  border-radius: 4px;
+  --shade-of-folder: var(--folder, var(--folder-color, var(--accent)));
+
+  background: color-mix(in oklch, var(--shade-of-folder) 72%, #000);
+  perspective: 80px;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 55%;
+    height: 6px;
+    border-radius: 3px 3px 0 0;
+    background: inherit;
+  }
+}
+
+/* The front of the folder tips open for a file held above it. */
+@utility pocket-flap {
+  position: absolute;
+  inset: 4px 0 0;
+  border-radius: 3px;
+  background: var(--shade-of-folder);
+  transform-origin: bottom;
+  transition: transform 420ms var(--ease-liquid);
+
+  [data-open="true"] > span > & {
+    transform: rotateX(-48deg);
+  }
+
+  .group\/pocket:hover > span > & {
+    transform: rotateX(-24deg);
+  }
+}
+
+/*
+ * With liquid glass the window is one picture, with everything else floating on it:
+ * colors at the back, the content above them, then panes of glass.
+ */
+@utility ambient {
+  display: none;
+
+  :root[data-surface="glass"] & {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background:
+      radial-gradient(
+        120% 90% at 0% 0%,
+        color-mix(in oklch, var(--accent) calc(30% * var(--ambient-wash, 1)), var(--canvas)),
+        transparent 60%
+      ),
+      linear-gradient(
+        200deg,
+        var(--canvas),
+        color-mix(in oklch, var(--accent) calc(18% * var(--ambient-wash, 1)), var(--canvas))
+      );
+  }
+
+  /* The colors make way for what is behind the window. */
+  :root:is([data-backdrop="wallpaper"], [data-backdrop="live"]) & {
+    background: color-mix(in srgb, var(--canvas) calc(74% - 60% * var(--see, 0)), transparent);
+  }
+
+  :root:is([data-backdrop="wallpaper"], [data-backdrop="live"]) & > img {
+    display: none;
+  }
+
+  & > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: var(--ambient-photo);
+    animation: fade-in 500ms ease;
+  }
+}
+
+@utility app-main {
+  :root[data-surface="glass"] & {
+    /* Reaches beneath the sidebar, so a dragged file slides under its glass. */
+    margin-left: -30rem;
+    padding-left: 30rem;
+    border: 0;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+  }
+
+  /* One even tint for the whole window, laid by `ambient`. */
+  :root:is([data-backdrop="wallpaper"], [data-backdrop="live"])[data-surface="glass"] & {
+    background: none;
+  }
+}
+
+/* The title bar shares the content's backdrop, without a seam. */
+@utility app-title-bar {
+  :root[data-surface="glass"]:is([data-backdrop="colors"]) & {
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+  }
+}
+
+@utility review-screen {
+  :root[data-surface="glass"] & {
+    overflow: clip;
+    overflow-clip-margin: 30rem;
+  }
+}
+
+@utility app-sidebar {
+  :root[data-surface="glass"] & {
+    z-index: 10;
+    margin: 0 0.25rem 0.5rem 0.5rem;
+    border-radius: calc(var(--radius-card) + 0.5rem);
+
+    & > nav {
+      padding-block: 0.625rem;
+    }
+  }
+}
+
+@utility app-tools {
+  :root[data-surface="glass"] & {
+    border-radius: 999px;
+    padding: 0.125rem 0.25rem;
+
+    & button {
+      border-radius: 999px;
+    }
+  }
+}
+
+@utility app-details {
+  :root[data-surface="glass"] & {
+    margin: 1rem 1.25rem 1rem 0;
+    border-radius: calc(var(--radius-card) + 0.25rem);
+    padding: 1rem;
+  }
+}
+
+@utility pocket-tray {
+  :root[data-surface="glass"] & {
+    width: fit-content;
+    max-width: 100%;
+    border-radius: calc(var(--radius-card) + 0.375rem);
+    padding: 0.375rem;
+
+    & .pocket {
+      background: transparent;
+      outline-color: transparent;
+    }
+
+    & .pocket:hover {
+      background: var(--hover);
+    }
+
+    & .pocket[data-suggested="true"],
+    & .pocket[data-open="true"] {
+      background: color-mix(in oklch, var(--accent) 18%, transparent);
+      outline-color: var(--accent);
+    }
+  }
+}
+
+/*
+ * Everything that can be pressed is a drop of glass: lit from above, with a bright
+ * rim and a soft shadow. lib/liquid-touch.ts moves it; the light inside follows the
+ * pointer. Real lenses are kept for what moves over something worth bending.
+ */
+@utility control {
+  :root[data-surface="glass"] & {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+    border-color: transparent;
+    padding-inline: 0.875rem;
+    background-image:
+      var(--control-glass),
+      linear-gradient(rgb(var(--glass-tint) / calc(var(--control-frost, 0) * 0.7)) 0 0);
+    box-shadow: var(--control-rim);
+    transition: background-color 140ms ease;
+
+    &[data-tone="primary"],
+    &[data-tone="danger"] {
+      background-image: var(--control-tinted);
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        circle at var(--at-x, 50%) var(--at-y, 50%),
+        var(--glass-light),
+        transparent 5rem
+      );
+      transition: opacity 420ms ease;
+    }
+
+    &[data-held="true"]::after {
+      opacity: 1;
+      transition-duration: 80ms;
+    }
+  }
+}
+
+@utility icon-control {
+  :root[data-surface="glass"] &:is(:hover, [aria-pressed="true"]):not(:disabled) {
+    background-color: transparent;
+    background-image: var(--control-glass);
+    box-shadow: var(--droplet-shadow);
+  }
+}
+
+/* The drop that marks what is selected; <Flow> moves it. */
+@utility flow-drop {
+  :root[data-surface="glass"] & {
+    position: absolute;
+    z-index: 0;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: center;
+    backdrop-filter: none;
+    box-shadow: var(--control-rim);
+    transition:
+      --lift 420ms var(--ease-liquid),
+      opacity 140ms ease;
+
+    &::before {
+      inset: 0;
+      filter: none;
+      background: var(--drop-fill);
+      transition: opacity 200ms ease;
+    }
+
+    &::after {
+      opacity: 0;
+    }
+
+    &[data-visible="true"] {
+      opacity: 1;
+    }
+
+    /* On the move it rises above the labels and becomes a clear lens. */
+    &[data-lifted="true"] {
+      --lift: 1.07;
+
+      z-index: 2;
+      backdrop-filter: var(--lens, none);
+      box-shadow: var(--glass-shadow);
+
+      &::before {
+        opacity: 0.12;
+      }
+
+      &::after {
+        opacity: 1;
+      }
+    }
+  }
+}
+
+@utility nav-list {
+  :root[data-surface="glass"] & {
+    touch-action: pan-x;
+  }
+}
+
+@utility nav-item {
+  :root[data-surface="glass"] &[data-flow] {
+    border-radius: 999px;
+    background: none;
+    transition:
+      transform 420ms var(--ease-liquid),
+      color 200ms ease;
+
+    /* Above the drop at rest, so the label stays crisp. */
+    & > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    & > .nav-mark {
+      display: none;
+    }
+
+    &:hover:not([aria-current]) {
+      background: var(--hover);
+    }
+
+    &[aria-current="page"] {
+      color: var(--accent);
+    }
+  }
+
+  :root[data-surface="glass"] &[data-liquid] {
+    border-radius: 999px;
+  }
+}
+
+/* On a folder's icon in the compact sidebar. */
+.nav-item > .folder-initial {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 0.0625rem);
+  translate: 0 -50%;
+  text-align: center;
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-strong);
+  line-height: 1;
+  pointer-events: none;
+}
+
+@utility swatch {
+  position: relative;
+  display: inline-flex;
+  width: 1.625rem;
+  height: 1.625rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: var(--control-rim);
+
+  &[aria-pressed="true"],
+  &[data-chosen="true"] {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  &:focus-visible,
+  &:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Leads to every other color. */
+@utility swatch-any {
+  background: conic-gradient(
+    #e5484d,
+    #e5a50a,
+    #2f9e5b,
+    #0f9b9b,
+    #2f7fe0,
+    #7c5ce0,
+    #d6489a,
+    #e5484d
+  );
+}
+
+/* Options side by side in one trough. */
+@utility segmented {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  border-radius: calc(var(--radius-control) + 2px);
+  padding: 2px;
+  background: var(--pressed);
+
+  :root[data-surface="glass"] & {
+    border-radius: 999px;
+    padding: 0.1875rem;
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.14);
+    touch-action: none;
+  }
+}
+
+@utility segment {
+  position: relative;
+  display: flex;
+  height: 1.75rem;
+  align-items: center;
+  border-radius: var(--radius-control);
+  padding-inline: 0.875rem;
+  white-space: nowrap;
+
+  &[data-flow="on"] {
+    font-weight: var(--font-weight-strong);
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  :root:not([data-surface="glass"]) &[data-flow="on"] {
+    background: var(--raised);
+    box-shadow: var(--card-shadow);
+  }
+
+  :root[data-surface="glass"] & {
+    z-index: 1;
+    border-radius: 999px;
+  }
+
+  @media (forced-colors: active) {
+    &[data-flow="on"] {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+
+/* A switch's track. */
+@utility glass-switch {
+  display: inline-flex;
+  width: 3.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 999px;
+  padding-inline: 0.125rem;
+  background: var(--track-off);
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.18),
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  touch-action: none;
+  transition: background-color 260ms ease;
+
+  &[data-state="checked"] {
+    background: var(--accent);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText;
+
+    &[data-state="checked"] {
+      background: Highlight;
+    }
+  }
+}
+
+/* The knob of switches and sliders: white at rest, a clear lens while held. */
+@utility glass-knob {
+  :root[data-surface="glass"] & {
+    width: 2.25rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    border-radius: 999px;
+    backdrop-filter: none;
+    box-shadow:
+      0 1px 4px rgb(0 0 0 / 0.24),
+      0 0 0 0.5px rgb(0 0 0 / 0.06);
+    transition: --lift 460ms var(--ease-liquid);
+
+    &::before {
+      inset: 0;
+      filter: none;
+      background: #fff;
+      transition: opacity 180ms ease;
+    }
+
+    &::after {
+      opacity: 0;
+    }
+
+    &[data-lifted="true"] {
+      --lift: 1.42;
+
+      backdrop-filter: var(--lens, none);
+      box-shadow: var(--glass-shadow);
+
+      &::before {
+        opacity: 0.1;
+      }
+
+      &::after {
+        opacity: 1;
+      }
+    }
+  }
+}
+
+/* A new page wells up into place. */
+@utility page {
+  display: flex;
+  min-height: 0;
+  flex: 1 0 auto;
+  flex-direction: column;
+
+  /* Screens that fit the window handle their own scrolling. */
+  &:has(> .review-screen, > [data-fills]) {
+    flex: 1 1 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-surface="glass"] &[data-instant="false"] {
+      animation: page-in 420ms var(--ease-liquid);
+    }
+  }
+}
+
+@utility field {
+  :root[data-surface="glass"] & {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+}
+
+/* Bumps with every decision in a run. */
+@utility run-badge {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bump 360ms var(--ease-liquid);
+  }
+}
+
+/* Thrown about by features/play/effects.ts. */
+@utility piece {
+  position: fixed;
+  z-index: 40;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentcolor;
+  pointer-events: none;
+}
+
+/* A little file with a folded corner. */
+@utility piece-paper {
+  width: 12px;
+  height: 15px;
+  border-radius: 2px;
+  clip-path: polygon(0 0, 65% 0, 100% 28%, 100% 100%, 0 100%);
+}
+
+/* Opens and closes a surface from the control that owns it. */
+@utility pop {
+  --pop-in: pop-in;
+  transform-origin: var(--pop-origin, center);
+
+  &[data-state="open"],
+  &[data-state="delayed-open"],
+  &[data-state="instant-open"] {
+    animation: var(--pop-in) 140ms var(--ease-out);
+  }
+
+  &[data-state="closed"] {
+    animation: fade-out 80ms ease;
+  }
+
+  /* Glass wells up out of its button. Not for the keyboard, which shouldn't wait. */
+  &[data-material][data-instant="false"][data-state="open"] {
+    animation:
+      well-up 460ms var(--ease-liquid),
+      fade-in 90ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    --pop-in: fade-in;
+
+    &[data-material][data-instant="false"][data-state="open"] {
+      animation: fade-in 140ms ease;
+    }
+  }
+}
+
+@utility fade {
+  &[data-state="open"] {
+    animation: fade-in 140ms var(--ease-out);
+  }
+
+  &[data-state="closed"] {
+    animation: fade-out 80ms ease;
+  }
+}
+
+/* The title bar moves the window, as a native one does. */
+@utility drag-region {
+  app-region: drag;
+}
+
+@utility no-drag {
+  app-region: no-drag;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes well-up {
+  from {
+    border-radius: 2rem;
+    transform: scale(0.35, 0.2);
+  }
+}
+
+@keyframes bump {
+  from {
+    transform: scale(1.35) rotate(-4deg);
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.975);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@utility spinner {
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@utility glass-bench-moving {
+  animation: glass-bench 4s linear infinite alternate;
+}
+
+@keyframes glass-bench {
+  to {
+    transform: translateX(-50%);
+  }
+}

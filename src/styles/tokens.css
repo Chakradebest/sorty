@@ -1,0 +1,230 @@
+/*
+ * Sorty's design tokens. DESIGN_SYSTEM.md explains the choices.
+ * Components use these and nothing else. The grays and the accent come from the
+ * chosen theme: see src/themes.
+ */
+
+/* Also on parts of the page: glass takes the theme that suits what's beneath it. */
+:root,
+[data-theme="light"] {
+  --line: rgb(16 20 30 / 0.09);
+  --hover: rgb(16 20 30 / 0.05);
+  --pressed: rgb(16 20 30 / 0.09);
+  --keep: #176939;
+  --later: #855600;
+  --trash: #b42a24;
+  --on-trash: #ffffff;
+  /* Opacity of the tint behind text only. The rim stays clear, so it can show what it bends. */
+  /* How much of a photo's colors reach the whole window. */
+  --ambient-photo: 0.35;
+  --glass-clear: 0.74;
+  --glass-frosted: 0.84;
+  --glass-panel: 0.3;
+  --glass-rim: linear-gradient(
+    calc(var(--glass-angle, 140deg) + var(--light, 0deg)),
+    rgb(255 255 255 / 1) 6%,
+    rgb(255 255 255 / 0.3) 30%,
+    rgb(255 255 255 / 0.2) 62%,
+    rgb(255 255 255 / 0.95)
+  );
+  --glass-shadow:
+    inset 0 0 0 0.5px rgb(16 20 30 / 0.2), inset 0 0 6px rgb(16 20 30 / 0.12), inset 3px 3px 6px -3px rgb(
+      255 255 255 / 0.9
+    ),
+    inset -3px -3px 6px -3px rgb(255 255 255 / 0.7), inset 0 -8px 14px -8px rgb(16 20 30 / 0.16),
+    0 1px 3px rgb(16 20 30 / calc(0.18 * var(--shade, 1))),
+    0 12px 36px rgb(16 20 30 / calc(0.24 * var(--shade, 1)));
+  --glass-light: rgb(255 255 255 / 0.7);
+  --droplet-lifted: rgb(255 255 255 / 0.72);
+  --control-glass: linear-gradient(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.45));
+  --control-tinted: linear-gradient(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 55%);
+  --control-rim:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.95), inset 0 -1px 0.5px rgb(255 255 255 / 0.5),
+    inset 0 0 0 0.5px rgb(16 20 30 / 0.14), 0 1px 2px rgb(16 20 30 / 0.12),
+    0 4px 12px rgb(16 20 30 / 0.1);
+  --drop-fill: linear-gradient(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.7));
+  --track-off: rgb(16 20 30 / 0.16);
+  --droplet: rgb(255 255 255 / 0.5);
+  --droplet-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 1), inset 0 -1px 1px rgb(255 255 255 / 0.6),
+    inset 0 0 0 0.5px rgb(16 20 30 / 0.12), inset 0 -6px 10px -6px rgb(16 20 30 / 0.16);
+  --scrim: rgb(10 12 16 / 0.32);
+  /* Windows' own close-button red, the same in both themes. */
+  --close: #c42b1c;
+  /* PDF pages are white in both themes, like paper. */
+  --paper: #ffffff;
+  --on-close: #ffffff;
+  --card-shadow: 0 1px 2px rgb(16 20 30 / 0.06), 0 8px 24px rgb(16 20 30 / 0.08);
+  --float-shadow: 0 2px 6px rgb(16 20 30 / 0.08), 0 16px 40px rgb(16 20 30 / 0.14);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --line: rgb(255 255 255 / 0.08);
+  --hover: rgb(255 255 255 / 0.06);
+  --pressed: rgb(255 255 255 / 0.04);
+  --keep: #5ccb8b;
+  --later: #e2b04a;
+  --trash: #ff8a80;
+  --on-trash: #10131a;
+  --ambient-photo: 0.22;
+  --glass-clear: 0.72;
+  --glass-frosted: 0.82;
+  --glass-panel: 0.35;
+  --glass-rim: linear-gradient(
+    calc(var(--glass-angle, 140deg) + var(--light, 0deg)),
+    rgb(255 255 255 / 0.85),
+    rgb(255 255 255 / 0.18) 28%,
+    rgb(255 255 255 / 0.08) 62%,
+    rgb(255 255 255 / 0.65)
+  );
+  --glass-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.4), inset 0 0 6px rgb(0 0 0 / 0.3), inset 3px 3px 6px -3px rgb(
+      255 255 255 / 0.45
+    ),
+    inset -3px -3px 6px -3px rgb(255 255 255 / 0.3), inset 0 -8px 14px -8px rgb(0 0 0 / 0.35),
+    0 1px 3px rgb(0 0 0 / calc(0.4 * var(--shade, 1))),
+    0 12px 36px rgb(0 0 0 / calc(0.46 * var(--shade, 1)));
+  --glass-light: rgb(255 255 255 / 0.2);
+  --droplet-lifted: rgb(255 255 255 / 0.2);
+  --control-glass: linear-gradient(rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.07));
+  --control-tinted: linear-gradient(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 55%);
+  --control-rim:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.4), inset 0 -1px 0.5px rgb(255 255 255 / 0.14),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.3),
+    0 4px 12px rgb(0 0 0 / 0.25);
+  --drop-fill: linear-gradient(rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.1));
+  --track-off: rgb(255 255 255 / 0.2);
+  --droplet: rgb(255 255 255 / 0.12);
+  --droplet-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.5), inset 0 -1px 1px rgb(255 255 255 / 0.22),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.1), inset 0 -6px 10px -6px rgb(0 0 0 / 0.3);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.28);
+  --float-shadow: 0 2px 6px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+/* Clearing Tailwind's defaults means an off-system value doesn't compile. */
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --font-weight-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-line: var(--line);
+  --color-control-line: var(--control-line);
+  --color-hover: var(--hover);
+  --color-pressed: var(--pressed);
+  --color-selected: var(--selected);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-keep: var(--keep);
+  --color-later: var(--later);
+  --color-trash: var(--trash);
+  --color-on-trash: var(--on-trash);
+  --color-scrim: var(--scrim);
+  --color-paper: var(--paper);
+  --color-close: var(--close);
+  --color-on-close: var(--on-close);
+  --color-transparent: transparent;
+  /* On the ready-made colors, which are the same in every theme. */
+  --color-swatch-mark: #ffffff;
+
+  /* The user's own colors, for Windows contrast themes. */
+  --color-system-text: CanvasText;
+  --color-system-highlight: Highlight;
+
+  --shadow-card: var(--card-shadow);
+  --shadow-float: var(--float-shadow);
+}
+
+@theme {
+  --font-text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+
+  --font-weight-regular: 400;
+  --font-weight-strong: 600;
+
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-file-name: 1.125rem;
+  --text-file-name--line-height: 1.5rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-mono: 0.8125rem;
+  --text-mono--line-height: 1.25rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --spacing-title-bar: 2.5rem;
+  --spacing-caption: 2.875rem;
+  --spacing-sidebar: 14.5rem;
+  --spacing-control: 2rem;
+  /* Keeps previews clear of the action bar that floats over them. */
+  --spacing-action-bar: 5.5rem;
+  --spacing-details: 17.5rem;
+
+  --radius-small: 4px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-card: 12px;
+  --radius-full: 999px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Overshoots a little, as something soft would. For glass only. */
+  --ease-liquid: linear(
+    0,
+    0.06,
+    0.21 8%,
+    0.58 17%,
+    0.86 26%,
+    1.01 35%,
+    1.045 43%,
+    1.04 52%,
+    1.01 68%,
+    0.998 82%,
+    1
+  );
+  --default-transition-duration: 80ms;
+  --default-transition-timing-function: ease;
+  --transition-duration-instant: 80ms;
+  --transition-duration-quick: 140ms;
+  --transition-duration-standard: 200ms;
+}
+
+/* The clarity setting. Tinted applies to every pane. */
+:root[data-clarity="clear"] {
+  --glass-edge: 0;
+}
+
+:root[data-clarity="tinted"],
+:root[data-clarity="tinted"] [data-theme] {
+  --glass-edge: 1;
+  --glass-clear: 0.9;
+  --glass-frosted: 0.94;
+  --glass-panel: 0.9;
+}
+
+/* With the desktop behind them, panes need more tint of their own. */
+:root:is([data-backdrop="wallpaper"], [data-backdrop="live"]) {
+  --glass-panel: calc(0.74 - 0.34 * var(--see, 0));
+  /* Anything can be back there, so quiet text speaks up. */
+  --text-2: color-mix(in srgb, var(--text) 88%, var(--canvas));
+  --text-3: color-mix(in srgb, var(--text) 76%, var(--canvas));
+}
