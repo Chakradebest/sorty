@@ -25,7 +25,8 @@ preview, you decide, and the next one appears. For Windows, Mac and Linux.
 
 ## Install
 
-Open **Releases** on the right of this page and download the file for your computer:
+[**Download Sorty**](../../releases/latest) and pick the file for your
+computer:
 
 | Your computer | File ending in |
 |---|---|
