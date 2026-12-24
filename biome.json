@@ -8,9 +8,9 @@
       "index.html",
       "src-tauri/*.json",
       "src-tauri/capabilities/**",
+      "tools/**/*.mjs",
       "!package-lock.json",
-      "!src/ipc/generated",
-      "!!github"
+      "!src/ipc/generated"
     ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },

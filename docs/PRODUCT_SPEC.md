@@ -78,9 +78,13 @@ Rules:
 
 **Review inbox.** The file preview, its name and location, a metadata panel that can be hidden, the action bar, and progress ("38 of 214 reviewed"). This is the home of the product.
 
-**Folder browser.** Opened with "Show as list". The same files as a virtualized list with folder navigation, sorting, extension filters and multi-select. "Review from here" starts a review on the current filter.
+**Two ways to look at a folder.** A switch at the top changes between One by one and List, and Sorty remembers the choice. Both show the folders inside with the size of everything in them. A click opens one, and the path at the top, Alt+Up or the mouse's back button leads out again.
 
-**Later.** Files set aside, reviewed as a queue, folder by folder. Pressing Later again leaves a file set aside and moves on.
+**List.** Folders above files, like File Explorer, with multi-select and extension filters. Sorted by date, name, size or type, and grouped by kind, date, size, first letter, type, decision or folder. Groups can be closed.
+
+**One by one, in order.** Newest, oldest, largest, smallest or by name, keeping the files of a folder or of a kind together if wanted. Files inside folders can be left out.
+
+**Later.** Files set aside, reviewed as a queue in the same order. Pressing Later again leaves a file set aside and moves on.
 
 **Duplicates.** Groups of identical files with the space they take. The user picks what to trash; at least one copy in every group is always protected.
 
@@ -174,3 +178,10 @@ These are targets, not results. They will be measured in Stage 6 with a release 
 | Installer | under 15 MB |
 
 This machine is far faster than a typical PC, so results here will be treated as a best case. A pass with CPU throttling is part of Stage 6.
+
+## 6. Decisions to confirm
+
+1. The name "Sorty".
+2. Trash without a dialog for single files, with instant Undo.
+3. Trash has no swipe gesture.
+4. Rules only move files, and only when applied by the user.

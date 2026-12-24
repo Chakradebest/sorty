@@ -23,3 +23,11 @@ lto = "fat"
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Enough to find the line of an error. Full debugging data made development builds
+# take up about 20 GB.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

@@ -11,6 +11,8 @@ preview, you decide, and the next one appears. For Windows, Mac and Linux.
   Sorty notices where each kind of file goes and points out the likely one.
 - **See what it is.** Photos, PDFs, video, audio and text, without opening
   another app.
+- **See where the space went.** Every folder inside a folder shows its full size. Open
+  it to go deeper, and sort or group everything the way you like.
 - **Tidy in bulk.** Search, filter, find true duplicates by content, and write
   rules that show what they would move before they move it.
 - **Nothing gets lost.** Files go to the Recycle Bin, never straight to
@@ -58,7 +60,8 @@ npm run app            # build the app and its installer
 npm run app:light      # the same for Sorty Light
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and checks.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the whole workflow, and
+[CONTRIBUTING.md](CONTRIBUTING.md) for tests and checks.
 
 ## How it's built
 

@@ -14,8 +14,11 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "icons": "node tools/icons/draw.mjs",
+    "check:private": "node tools/check-private.mjs",
+    "clean": "node tools/clean.mjs",
     "app": "tauri build",
-    "app:light": "tauri build --config src-tauri/tauri.light.conf.json --features light"
+    "app:light": "tauri build --config src-tauri/tauri.light.conf.json --features light",
+    "app:test": "node tools/app-test/run.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.15.4",

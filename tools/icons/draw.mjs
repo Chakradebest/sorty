@@ -26,7 +26,8 @@ const shadow = (id, dy, blur, opacity) =>
   `<filter id="${id}" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="${dy}" stdDeviation="${blur}" flood-color="#000" flood-opacity="${opacity}"/></filter>`;
 const rect = (x, y, w, h, r, fill, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`;
-const circle = (x, y, r, fill, extra = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`;
+const circle = (x, y, r, fill, extra = '') =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`;
 const path = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
 const line = (d, color, width, extra = '') =>
   `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
@@ -45,15 +46,19 @@ const CUT_BACK = 'C464 720 652 688 632 592C616 512 408 512 392 432C372 336 560 3
 const LEFT = `M668 236H386C288 236 236 288 236 386V638C236 736 288 788 386 788H356${CUT_BACK}Z`;
 const RIGHT = `M668 236${CUT}H638C736 788 788 736 788 638V386C788 288 736 236 638 236Z`;
 const APART = 22;
-const left = (fill, extra = '') => `<path transform="translate(${-APART} 0)" d="${LEFT}" fill="${fill}" stroke-linejoin="round" ${extra}/>`;
-const right = (fill, extra = '') => `<path transform="translate(${APART} 0)" d="${RIGHT}" fill="${fill}" stroke-linejoin="round" ${extra}/>`;
+const left = (fill, extra = '') =>
+  `<path transform="translate(${-APART} 0)" d="${LEFT}" fill="${fill}" stroke-linejoin="round" ${extra}/>`;
+const right = (fill, extra = '') =>
+  `<path transform="translate(${APART} 0)" d="${RIGHT}" fill="${fill}" stroke-linejoin="round" ${extra}/>`;
 
 const icons = {
   sorty: [
     'Sorty',
     tile(
       ['#12496b', '#051a2b'],
-      gradient('a', '#8be9e4', '#2193c4') + gradient('b', '#ffffff', '#cfe2f0') + gradient('shine', 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0)'),
+      gradient('a', '#8be9e4', '#2193c4') +
+        gradient('b', '#ffffff', '#cfe2f0') +
+        gradient('shine', 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0)'),
       `<g filter="url(#soft)">${left('url(#a)')}${right('url(#b)')}</g>${left('none', 'stroke="url(#shine)" stroke-width="7"')}${right('none', 'stroke="url(#shine)" stroke-width="7"')}`,
     ),
   ],
@@ -61,7 +66,11 @@ const icons = {
     'Clear Glass',
     tile(
       ['#bfe3ee', '#f6e7c9'],
-      gradient('g', 'rgba(255,255,255,0.58)', 'rgba(255,255,255,0.16)') + gradient('r', 'rgba(255,255,255,1)', 'rgba(255,255,255,0.45)') + gradient('h1', '#7fb6b5', '#5c9a9b') + gradient('h2', '#2f7476', '#1f5a60') + gradient('h3', '#123f48', '#0b2a33'),
+      gradient('g', 'rgba(255,255,255,0.58)', 'rgba(255,255,255,0.16)') +
+        gradient('r', 'rgba(255,255,255,1)', 'rgba(255,255,255,0.45)') +
+        gradient('h1', '#7fb6b5', '#5c9a9b') +
+        gradient('h2', '#2f7476', '#1f5a60') +
+        gradient('h3', '#123f48', '#0b2a33'),
       `${circle(660, 372, 118, '#fff6df')}${path('M0 560c150-120 280-130 420-40s320 60 604-110V1024H0Z', 'url(#h1)')}${path('M0 700c190-110 330-60 500 0s330 30 524-90V1024H0Z', 'url(#h2)')}${path('M0 850c220-90 420-60 600-20s300 10 424-50V1024H0Z', 'url(#h3)')}
       <g filter="url(#low)">${left('url(#g)')}${right('url(#g)')}</g>${left('none', 'stroke="url(#r)" stroke-width="10"')}${right('none', 'stroke="url(#r)" stroke-width="10"')}`,
       0.6,
@@ -71,7 +80,9 @@ const icons = {
     'Onyx',
     tile(
       ['#222327', '#070709'],
-      gradient('a', '#1f2024', '#0c0c0e') + gradient('b', '#6a6d76', '#26282d') + gradient('e', 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.05)'),
+      gradient('a', '#1f2024', '#0c0c0e') +
+        gradient('b', '#6a6d76', '#26282d') +
+        gradient('e', 'rgba(255,255,255,0.7)', 'rgba(255,255,255,0.05)'),
       `<g filter="url(#soft)">${left('url(#a)')}${right('url(#b)')}</g>${left('none', 'stroke="url(#e)" stroke-width="5"')}${right('none', 'stroke="url(#e)" stroke-width="5"')}`,
       0.22,
     ),
@@ -82,11 +93,31 @@ const icons = {
       ['#f4f4f2', '#dededb'],
       '',
       (() => {
-        const rows = ['..#####..', '.#######.', '###...###', '###......', '########.', '.########', '......###', '###...###', '.#######.', '..#####..'];
-        return rows.flatMap((row, y) => [...row].map((cell, x) => {
-          const signal = x === 7 && y === 3;
-          return circle(232 + x * 70, 197 + y * 70, 28, signal ? '#d3222a' : cell === '#' ? '#151516' : '#c9c9c5');
-        })).join('');
+        const rows = [
+          '..#####..',
+          '.#######.',
+          '###...###',
+          '###......',
+          '########.',
+          '.########',
+          '......###',
+          '###...###',
+          '.#######.',
+          '..#####..',
+        ];
+        return rows
+          .flatMap((row, y) =>
+            [...row].map((cell, x) => {
+              const signal = x === 7 && y === 3;
+              return circle(
+                232 + x * 70,
+                197 + y * 70,
+                28,
+                signal ? '#d3222a' : cell === '#' ? '#151516' : '#c9c9c5',
+              );
+            }),
+          )
+          .join('');
       })(),
       0.7,
     ),
@@ -116,7 +147,16 @@ const icons = {
       '',
       `${Array.from({ length: 17 }, (_, i) => `<path d="M${64 * i} 0V1024M0 ${64 * i}H1024" stroke="#fff" stroke-opacity="${i % 4 === 0 ? 0.2 : 0.09}" stroke-width="3"/>`).join('')}
       <g fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="5" stroke-dasharray="20 16">${circle(512, 512, 390, 'none')}${path('M216 128V896M808 128V896M128 236H896M128 788H896', 'none')}</g>
-      ${left('none', 'stroke="#fff" stroke-width="16"')}${right('rgba(255,255,255,0.16)', 'stroke="#fff" stroke-width="16"')}${[[392, 432], [632, 592], [668, 236], [356, 788]].map(([x, y]) => rect(x - 13, y - 13, 26, 26, 2, '#1d4fa3', 'stroke="#fff" stroke-width="7"')).join('')}`,
+      ${left('none', 'stroke="#fff" stroke-width="16"')}${right('rgba(255,255,255,0.16)', 'stroke="#fff" stroke-width="16"')}${[
+        [392, 432],
+        [632, 592],
+        [668, 236],
+        [356, 788],
+      ]
+        .map(([x, y]) =>
+          rect(x - 13, y - 13, 26, 26, 2, '#1d4fa3', 'stroke="#fff" stroke-width="7"'),
+        )
+        .join('')}`,
       0.25,
     ),
   ],
@@ -135,7 +175,18 @@ const icons = {
     tile(
       ['#3a4cc0', '#171a5c'],
       gradient('body', '#ffffff', '#d5daf2') + gradient('fire', '#ffd84f', '#f2542d'),
-      `${[[226, 270, 11], [800, 330, 13], [262, 600, 8], [806, 690, 9], [330, 176, 7], [690, 180, 8]].map(([x, y, r]) => circle(x, y, r, '#fff', 'opacity="0.85"')).join('')}${circle(214, 844, 170, '#f5a7c5')}${circle(168, 800, 32, '#e487ab')}${circle(268, 772, 20, '#e487ab')}
+      `${[
+        [226, 270, 11],
+        [800, 330, 13],
+        [262, 600, 8],
+        [806, 690, 9],
+        [330, 176, 7],
+        [690, 180, 8],
+      ]
+        .map(([x, y, r]) => circle(x, y, r, '#fff', 'opacity="0.85"'))
+        .join(
+          '',
+        )}${circle(214, 844, 170, '#f5a7c5')}${circle(168, 800, 32, '#e487ab')}${circle(268, 772, 20, '#e487ab')}
       <g transform="rotate(32 512 512)">${path('M446 700c-34 60-10 130 66 214 76-84 100-154 66-214Z', 'url(#fire)')}${path('M478 700c-16 40-6 84 34 134 40-50 50-94 34-134Z', '#fff3b8')}${path('M400 540c-76 34-104 92-96 178l112-50ZM624 540c76 34 104 92 96 178l-112-50Z', '#ef4f4a')}
       <g filter="url(#low)">${path('M512 146c96 84 134 190 134 304 0 96-22 178-54 252H432c-32-74-54-156-54-252 0-114 38-220 134-304Z', 'url(#body)')}</g>${path('M512 146c52 46 87 98 108 154H404c21-56 56-108 108-154Z', '#ef4f4a')}${circle(512, 428, 72, '#2b3595')}${circle(512, 428, 50, '#7fd3f7')}${path('M478 412a44 44 0 0 1 40-26', 'none', 'stroke="#fff" stroke-width="12" stroke-linecap="round"')}</g>`,
     ),
@@ -187,15 +238,36 @@ const icons = {
       ['#16213e', '#0a1024'],
       '',
       (() => {
-        const rows = ['.aaaaaaabbb.', 'aaaaaa.bbbbb', 'aaaa..bbbbbb', 'aaa..bbbbbbb', 'aaa..bbbbbbb', 'aaaa....bbbb', 'aaaaaaa..bbb', 'aaaaaaa..bbb', 'aaaaaa..bbbb', 'aaaaa.bbbbbb', '.aaa.bbbbbb.'];
+        const rows = [
+          '.aaaaaaabbb.',
+          'aaaaaa.bbbbb',
+          'aaaa..bbbbbb',
+          'aaa..bbbbbbb',
+          'aaa..bbbbbbb',
+          'aaaa....bbbb',
+          'aaaaaaa..bbb',
+          'aaaaaaa..bbb',
+          'aaaaaa..bbbb',
+          'aaaaa.bbbbbb',
+          '.aaa.bbbbbb.',
+        ];
         const colors = { a: ['#35d6b5', '#22a78d'], b: ['#ff5f86', '#d63f68'] };
         const cell = 54;
         const at = (row, x, y) => rows[y]?.[x] === row;
-        return `<g shape-rendering="crispEdges">${rows.flatMap((row, y) => [...row].map((key, x) => {
-          if (!colors[key]) return '';
-          const shade = at(key, x, y + 1) ? 0 : 1;
-          return rect(188 + x * cell, 215 + y * cell, cell, cell, 0, colors[key][shade]) + (at(key, x, y - 1) ? '' : rect(188 + x * cell, 215 + y * cell, cell, 12, 0, '#fff', 'opacity="0.45"'));
-        })).join('')}</g>`;
+        return `<g shape-rendering="crispEdges">${rows
+          .flatMap((row, y) =>
+            [...row].map((key, x) => {
+              if (!colors[key]) return '';
+              const shade = at(key, x, y + 1) ? 0 : 1;
+              return (
+                rect(188 + x * cell, 215 + y * cell, cell, cell, 0, colors[key][shade]) +
+                (at(key, x, y - 1)
+                  ? ''
+                  : rect(188 + x * cell, 215 + y * cell, cell, 12, 0, '#fff', 'opacity="0.45"'))
+              );
+            }),
+          )
+          .join('')}</g>`;
       })(),
     ),
   ],
@@ -224,7 +296,8 @@ const icons = {
     'Titanium',
     tile(
       ['#c9c6c1', '#7d7a76'],
-      `<linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f0ec"/><stop offset="0.45" stop-color="#a5a29d"/><stop offset="0.55" stop-color="#c6c3be"/><stop offset="1" stop-color="#6d6a66"/></linearGradient><filter id="brush" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.004 0.5" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 -0.32"/></filter>` + gradient('in', 'rgba(0,0,0,0.55)', 'rgba(255,255,255,0.75)'),
+      `<linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f0ec"/><stop offset="0.45" stop-color="#a5a29d"/><stop offset="0.55" stop-color="#c6c3be"/><stop offset="1" stop-color="#6d6a66"/></linearGradient><filter id="brush" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.004 0.5" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 -0.32"/></filter>` +
+        gradient('in', 'rgba(0,0,0,0.55)', 'rgba(255,255,255,0.75)'),
       `<rect width="${SIZE}" height="${SIZE}" filter="url(#brush)" opacity="0.5"/>${left('#6f6c68')}${right('url(#t)')}${left('none', 'stroke="url(#in)" stroke-width="8"')}${right('none', 'stroke="#fff" stroke-opacity="0.55" stroke-width="5"')}`,
       0.8,
     ),
@@ -234,7 +307,8 @@ const icons = {
     'Fountain Pen',
     tile(
       ['#2c4a3e', '#12241d'],
-      gradient('gold', '#f3d88f', '#b5852f') + gradient('barrel', '#2a2a2e', '#0f0f11', 'gradientTransform="rotate(-90 0.5 0.5)"'),
+      gradient('gold', '#f3d88f', '#b5852f') +
+        gradient('barrel', '#2a2a2e', '#0f0f11', 'gradientTransform="rotate(-90 0.5 0.5)"'),
       `${line('M186 798c90-70 150 40 230-20s70-60 130-30', '#f1e6cc', 20)}<g transform="rotate(45 512 512)" filter="url(#soft)">${rect(444, 40, 136, 420, 40, 'url(#barrel)')}${rect(436, 448, 152, 34, 10, 'url(#gold)')}${path('M452 482h120l18 76c-6 96-40 176-78 246-38-70-72-150-78-246Z', 'url(#gold)')}${line('M512 600v196', '#6e4d14', 9)}${circle(512, 590, 19, '#6e4d14')}${rect(466, 70, 14, 360, 7, '#fff', 'opacity="0.16"')}</g>`,
     ),
   ],
@@ -242,7 +316,9 @@ const icons = {
     'Sealed Letter',
     tile(
       ['#8fa3b8', '#4d6279'],
-      gradient('env', '#fdf8ec', '#eadfc8') + gradient('flap', '#fffdf6', '#efe5d0') + '<radialGradient id="wax" cx="0.38" cy="0.32"><stop offset="0" stop-color="#d9463f"/><stop offset="1" stop-color="#8c1d1c"/></radialGradient>',
+      gradient('env', '#fdf8ec', '#eadfc8') +
+        gradient('flap', '#fffdf6', '#efe5d0') +
+        '<radialGradient id="wax" cx="0.38" cy="0.32"><stop offset="0" stop-color="#d9463f"/><stop offset="1" stop-color="#8c1d1c"/></radialGradient>',
       `<g filter="url(#soft)">${rect(186, 296, 652, 448, 34, 'url(#env)')}</g>${line('M206 726l236-214M818 726 582 512', '#d8c9aa', 9)}<g filter="url(#low)">${path('M190 316c0-12 10-20 24-20h596c14 0 24 8 24 20L560 548c-30 24-66 24-96 0Z', 'url(#flap)')}</g>
       <g filter="url(#low)">${path('M512 446c26-12 46 0 60 14 24 2 40 20 40 44 14 20 12 44-6 60-2 26-22 42-46 42-20 16-46 16-64 0-26 0-44-16-46-42-18-16-20-40-6-60 0-24 16-42 40-44 6-6 16-10 28-14Z', 'url(#wax)')}</g><g transform="translate(518 528) scale(0.17) translate(-512 -512)">${left('#f1b0a4')}${right('#f1b0a4')}</g>`,
     ),
@@ -251,7 +327,8 @@ const icons = {
     'Compass',
     tile(
       ['#7a4a2b', '#3a1f10'],
-      gradient('brass', '#f0d08a', '#a87830') + '<radialGradient id="face"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadfc6"/></radialGradient>',
+      gradient('brass', '#f0d08a', '#a87830') +
+        '<radialGradient id="face"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadfc6"/></radialGradient>',
       `<g filter="url(#soft)">${circle(512, 512, 326, 'url(#brass)')}</g>${circle(512, 512, 272, 'url(#face)', 'stroke="#8a5f22" stroke-width="8"')}${Array.from({ length: 24 }, (_, i) => rect(508, 256, 8, i % 6 === 0 ? 48 : 22, 4, '#6b5333', `transform="rotate(${i * 15} 512 512)"`)).join('')}
       <g transform="rotate(38 512 512)" filter="url(#low)">${path('M512 286l58 226H454Z', '#b5342c')}${path('M512 738l58-226H454Z', '#27394d')}</g>${circle(512, 512, 30, 'url(#brass)', 'stroke="#8a5f22" stroke-width="5"')}`,
     ),
@@ -303,7 +380,14 @@ const icons = {
       ['#d9453b', '#8e1d1f'],
       gradient('lacquer', '#2d2326', '#140e10'),
       `<g filter="url(#soft)">${rect(196, 236, 632, 552, 84, 'url(#lacquer)')}</g>${rect(240, 280, 296, 220, 44, '#fbfaf5')}${circle(388, 390, 40, '#d8433a')}
-      ${rect(572, 280, 212, 220, 44, '#f4b46a')}${[[630, 336], [716, 336], [630, 436], [716, 436]].map(([x, y]) => circle(x, y, 34, '#e87f4a') + circle(x, y, 13, '#fbd9b5')).join('')}
+      ${rect(572, 280, 212, 220, 44, '#f4b46a')}${[
+        [630, 336],
+        [716, 336],
+        [630, 436],
+        [716, 436],
+      ]
+        .map(([x, y]) => circle(x, y, 34, '#e87f4a') + circle(x, y, 13, '#fbd9b5'))
+        .join('')}
       ${rect(240, 536, 212, 208, 44, '#7fae58')}${line('M290 690c10-60 40-90 110-104M330 700c0-40 20-70 70-80', '#cfe6a8', 18)}
       ${rect(488, 536, 296, 208, 44, '#fbfaf5')}${[546, 636, 726].map((x) => `${rect(x - 34, 578, 68, 124, 30, '#fff', 'stroke="#d9d6cb" stroke-width="6"')}${rect(x - 34, 616, 68, 46, 0, '#26352a')}`).join('')}`,
     ),

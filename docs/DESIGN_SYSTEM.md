@@ -246,3 +246,10 @@ Follows what Apple describes in its WWDC25 session "Meet Liquid Glass", rebuilt 
 ## Playful sorting
 
 Files fly into the button or folder used, runs of decisions are counted, the app icon hops along the progress line, and a finished folder is celebrated. A run counts every decision the same, so nothing rewards trashing. All of it can be turned off, and reduced motion turns it off too. Sounds are off until chosen.
+
+## Lists and folders
+
+- **Folders** use the same small folder as the row for throwing files, in their own color. They never look like files: a size on the right and an arrow say that they open.
+- **Sizes that aren't known yet** are a quiet, pulsing bar and never a wrong number. Folders are sorted by size only once all of them are measured, so rows don't jump.
+- **Headers of groups** are rows like any other, for the keyboard too. They carry the count and size of what is below.
+- **Menus with several choices** (`MenuChoice`) stay open, so sorting and grouping can be set in one go.
