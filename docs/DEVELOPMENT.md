@@ -65,8 +65,9 @@ enough to need Git LFS; the largest is under 1 MB.
 4. Under **Releases**, open the draft. It should have 8 files: 2 for Windows, 2 for Mac and
    4 for Linux. Then choose **Publish release**.
 
-"The job was not acquired by Runner" means that GitHub had no free computer of that kind.
-Open the run and choose **Re-run failed jobs**.
+The Mac installers are tried on two kinds of Mac, and one is enough. If the release says
+that some installers are missing, "The job was not acquired by Runner" means that GitHub
+had no free computer. Open the run and choose **Re-run failed jobs**.
 
 ## Rules for the repository
 

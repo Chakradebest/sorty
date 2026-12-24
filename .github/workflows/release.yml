@@ -16,10 +16,14 @@ jobs:
         include:
           - os: windows-latest
             name: Windows
-          # One download for both kinds of Mac. GitHub's Intel Macs run out of strength
-          # halfway, so wait for one of these, and re-run the job if none was free.
+          # One download for both kinds of Mac. GitHub often has none free and gives up
+          # after 15 minutes, so two kinds are asked at once, and one is enough. Its
+          # Intel Macs are left out: they run out of strength halfway.
           - os: macos-latest
             name: Mac
+            arguments: --target universal-apple-darwin
+          - os: macos-15
+            name: Mac, second try
             arguments: --target universal-apple-darwin
           # An older Ubuntu, so the result also runs on older systems.
           - os: ubuntu-22.04
@@ -64,13 +68,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          path: installers
-          merge-multiple: true
+          path: built
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="v$(node -p "require('./package.json').version")"
+          # Each computer's files are in a folder of their own. Both Macs may have made
+          # the same ones, so take the first of each name.
+          mkdir installers
+          find built -type f | sort | while read -r file; do
+            [ -e "installers/$(basename "$file")" ] || cp "$file" installers/
+          done
           cd installers
           ls -l
           # A second attempt replaces the draft of the first, but never a release.
@@ -78,5 +87,8 @@ jobs:
           for id in $(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "$drafts"); do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
+          # Two each for Windows and Mac, and four for Linux.
+          count=$(ls | wc -l)
+          [ "$count" = 8 ] || echo "::warning::Only $count of 8 installers were built. Re-run the failed jobs before publishing."
           gh release create "$version" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --draft --title "Sorty $version" --notes-file ../docs/RELEASE_NOTES.md
