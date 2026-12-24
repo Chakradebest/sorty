@@ -8,14 +8,25 @@ pub enum ReviewOrder {
     Newest,
     Oldest,
     Largest,
+    Smallest,
     Name,
 }
 
+/// What is gone through together before anything else.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReviewGroup {
+    #[default]
+    None,
+    Folder,
+    Kind,
+}
+
 impl ReviewOrder {
-    const ALL: [(Self, &'static str); 4] = [
+    const ALL: [(Self, &'static str); 5] = [
         (Self::Newest, "newest"),
         (Self::Oldest, "oldest"),
         (Self::Largest, "largest"),
+        (Self::Smallest, "smallest"),
         (Self::Name, "name"),
     ];
 
@@ -24,15 +35,45 @@ impl ReviewOrder {
             Self::Newest => "modified_at DESC",
             Self::Oldest => "modified_at",
             Self::Largest => "size DESC",
+            Self::Smallest => "size",
             Self::Name => "sort_name",
         }
     }
+}
+
+impl ReviewGroup {
+    const ALL: [(Self, &'static str); 3] = [
+        (Self::None, "none"),
+        (Self::Folder, "folder"),
+        (Self::Kind, "kind"),
+    ];
+
+    /// For `ORDER BY`, with a comma after it.
+    pub(crate) fn sql(self) -> &'static str {
+        match self {
+            Self::None => "",
+            Self::Folder => "folder_key(folders.path, parent), folder_id, parent, ",
+            Self::Kind => "kind_of(ext), ",
+        }
+    }
+}
+
+/// The value with this name, or the usual one.
+fn named<T: Copy + Default>(all: &[(T, &str)], name: Option<&str>) -> T {
+    let known = all.iter().find(|(_, known)| Some(*known) == name);
+    known.map(|(value, _)| *value).unwrap_or_default()
+}
+
+fn name_of<T: PartialEq>(all: &[(T, &'static str)], value: &T) -> &'static str {
+    let known = all.iter().find(|(known, _)| known == value);
+    known.map_or("", |(_, name)| name)
 }
 
 /// Settings that change what the engine does. Appearance belongs to the interface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub order: ReviewOrder,
+    pub group: ReviewGroup,
     pub include_hidden: bool,
 }
 
@@ -48,12 +89,9 @@ impl Engine {
                 .query_row([key], |row| row.get(0))
                 .optional()
         };
-        let order = read("order")?;
-        let known = ReviewOrder::ALL
-            .iter()
-            .find(|(_, name)| Some(*name) == order.as_deref());
         Ok(Settings {
-            order: known.map(|(order, _)| *order).unwrap_or_default(),
+            order: named(&ReviewOrder::ALL, read("order")?.as_deref()),
+            group: named(&ReviewGroup::ALL, read("group")?.as_deref()),
             include_hidden: read("include_hidden")?.as_deref() == Some("true"),
         })
     }
@@ -62,12 +100,10 @@ impl Engine {
     ///
     /// Fails if the database does.
     pub fn set_settings(&self, settings: Settings) -> Result<()> {
-        let order = ReviewOrder::ALL
-            .iter()
-            .find(|(order, _)| *order == settings.order);
         let database = self.database();
         for (key, value) in [
-            ("order", order.map_or("newest", |(_, name)| name)),
+            ("order", name_of(&ReviewOrder::ALL, &settings.order)),
+            ("group", name_of(&ReviewGroup::ALL, &settings.group)),
             (
                 "include_hidden",
                 if settings.include_hidden {

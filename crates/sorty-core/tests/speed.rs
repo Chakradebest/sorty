@@ -73,9 +73,9 @@ fn index_100_000_files() {
         let request = sorty_core::PageRequest {
             filter,
             sort,
-            descending: false,
             offset,
             limit: 100,
+            ..Default::default()
         };
         let start = Instant::now();
         let page = world.engine.page(&request).unwrap();
@@ -90,6 +90,25 @@ fn index_100_000_files() {
         .subfolders(world.folder, std::path::Path::new(""))
         .unwrap();
     println!("subfolders: {:?}", start.elapsed());
+    for group in [
+        sorty_core::Group::Kind,
+        sorty_core::Group::Folder,
+        sorty_core::Group::Name,
+    ] {
+        let request = sorty_core::PageRequest {
+            group,
+            limit: 100,
+            ..Default::default()
+        };
+        let start = Instant::now();
+        let groups = world.engine.groups(&request).unwrap().len();
+        let counted = start.elapsed();
+        world.engine.page(&request).unwrap();
+        println!(
+            "grouped by {group:?}: {groups} groups in {counted:?}, page in {:?}",
+            start.elapsed() - counted
+        );
+    }
     let start = Instant::now();
     world.engine.folders().unwrap();
     println!("folder list: {:?}", start.elapsed());

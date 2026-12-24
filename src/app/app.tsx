@@ -1,4 +1,4 @@
-import { FolderPlus, FolderX } from 'lucide-react';
+import { FolderPlus, FolderTree, FolderX } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/dialog';
@@ -9,7 +9,16 @@ import { TooltipProvider } from '@/components/tooltip';
 import { ActivityScreen } from '@/features/activity/activity-screen';
 import { DuplicatesScreen } from '@/features/duplicates/duplicates-screen';
 import { FilesScreen } from '@/features/files/files-screen';
+import { FolderStrip } from '@/features/folders/folder-strip';
 import { folderErrorMessage } from '@/features/folders/messages';
+import {
+  FolderPath,
+  type FolderView,
+  keyOfPath,
+  type Path,
+  type Place,
+  ViewSwitch,
+} from '@/features/folders/place';
 import { useFolders } from '@/features/folders/use-folders';
 import { HelpScreen } from '@/features/help/help-screen';
 import { RecoveryDialog } from '@/features/review/recovery-dialog';
@@ -21,6 +30,7 @@ import { api, toAppError } from '@/ipc/client';
 import type { FileQuery } from '@/ipc/generated/FileQuery';
 import type { Folder } from '@/ipc/generated/Folder';
 import { plural } from '@/lib/format';
+import { getPreferences, setPreferences, usePreferences } from '@/lib/preferences';
 import { system } from '@/lib/system';
 import { Ambient } from './ambient';
 import { Page } from './page';
@@ -29,6 +39,14 @@ import { TitleBar } from './title-bar';
 
 // Development only: the condition removes the gallery from release builds.
 const Gallery = import.meta.env.DEV ? lazy(() => import('@/features/gallery/gallery')) : null;
+
+const noPath: Path = [];
+/** A folder in the way it was last looked at. */
+const openFolder = (id: number, path: Path = []): View => ({
+  screen: getPreferences().folderView === 'list' ? 'files' : 'folder',
+  id,
+  path,
+});
 
 export function App() {
   return (
@@ -62,7 +80,31 @@ function Shell() {
   const first = folders.list[0];
   const lost = chosen.screen === 'start' || (needsFolder && !open);
   const folder = lost ? first : open;
-  const view: View = lost && first ? { screen: 'folder', id: first.id } : chosen;
+  const view: View = lost && first ? openFolder(first.id) : chosen;
+  const { insideFolders } = usePreferences();
+  const path = ('path' in view && view.path) || noPath;
+  const within = keyOfPath(path);
+  const placeName = path.at(-1)?.name ?? folder?.name ?? '';
+  const folderId = folder?.id;
+  const goTo = useCallback(
+    (next: Path) => {
+      if (folderId !== undefined) setView(openFolder(folderId, next));
+    },
+    [folderId],
+  );
+  const enter = ({ key, name }: Place) => goTo([...path, { key, name }]);
+  const heading = folder && <FolderPath root={folder.name} path={path} onChange={goTo} />;
+  const viewSwitch = (
+    <ViewSwitch
+      value={view.screen === 'files' ? 'list' : 'review'}
+      onChange={(folderView: FolderView) => {
+        setPreferences({ folderView });
+        goTo(path);
+      }}
+    />
+  );
+  // Its files were left out on purpose, so ask before looking inside after all.
+  const isLeftOut = path.length > 0 && folder?.includeSubfolders === false;
 
   const attempt = async (action: () => Promise<unknown>) => {
     try {
@@ -82,7 +124,7 @@ function Shell() {
       const added = await request();
       if (!added) return;
       await folders.reload();
-      setView({ screen: 'folder', id: added.id });
+      setView(openFolder(added.id));
     });
     setPicking(false);
   };
@@ -117,34 +159,69 @@ function Shell() {
           onSearch={searchFor}
           onViewChange={(next) => {
             setSearch('');
-            setView(next);
+            setView(next.screen === 'folder' ? openFolder(next.id) : next);
           }}
           onAddFolder={addFolder}
         />
         <main className="app-main relative flex min-w-0 grow flex-col overflow-x-hidden overflow-y-auto rounded-tl-panel border-t border-l border-line bg-surface">
           <Page key={`${view.screen} ${'id' in view ? view.id : ''}`}>
-            {view.screen === 'folder' && folder && !folder.available && (
-              <EmptyState
-                icon={FolderX}
-                title={`${folder.name} isn’t available`}
-                action={
-                  <Button onClick={() => void attempt(() => api.rescanFolder(folder.id))}>
-                    Check again
-                  </Button>
-                }
-              >
-                If it’s on another drive, connect it. Your decisions are kept.
-              </EmptyState>
-            )}
-            {view.screen === 'folder' && folder?.available && (
+            {(view.screen === 'folder' || view.screen === 'files') &&
+              folder &&
+              !folder.available && (
+                <EmptyState
+                  icon={FolderX}
+                  title={`${folder.name} isn’t available`}
+                  action={
+                    <Button onClick={() => void attempt(() => api.rescanFolder(folder.id))}>
+                      Check again
+                    </Button>
+                  }
+                >
+                  If it’s on another drive, connect it. Your decisions are kept.
+                </EmptyState>
+              )}
+            {(view.screen === 'folder' || view.screen === 'files') &&
+              folder?.available &&
+              isLeftOut && (
+                <div className="flex grow flex-col">
+                  <header className="flex h-12 shrink-0 items-center px-6">{heading}</header>
+                  <EmptyState
+                    icon={FolderTree}
+                    title="Sorty isn’t looking in here yet"
+                    action={
+                      <Button
+                        tone="primary"
+                        onClick={() =>
+                          void attempt(() => api.setIncludeSubfolders(folder.id, true))
+                        }
+                      >
+                        Include subfolders
+                      </Button>
+                    }
+                  >
+                    You left out the folders inside {folder.name}. Include them to see and sort
+                    their files.
+                  </EmptyState>
+                </div>
+              )}
+            {view.screen === 'folder' && folder?.available && !isLeftOut && (
               <ReviewScreen
-                key={folder.id}
-                source={inboxOf(folder.id)}
+                key={`${folder.id} ${within} ${insideFolders}`}
+                source={{ ...inboxOf(folder.id), within, recursive: insideFolders }}
                 title={folder.name}
+                heading={heading}
+                viewSwitch={viewSwitch}
+                inside={
+                  <FolderStrip
+                    folderId={folder.id}
+                    within={within}
+                    revision={folders.revision}
+                    onOpen={enter}
+                  />
+                }
                 scanned={folders.scans.get(folder.id)}
                 revision={folders.revision}
                 onChange={reloadSoon}
-                onShowList={() => setView({ screen: 'files', id: folder.id })}
                 subfolders={{
                   included: folder.includeSubfolders,
                   onChange: (include) =>
@@ -191,15 +268,20 @@ function Shell() {
                 Sorty only looks in folders you add, and nothing changes until you decide.
               </EmptyState>
             )}
-            {view.screen === 'files' && folder && (
+            {view.screen === 'files' && folder?.available && !isLeftOut && (
               <FilesScreen
-                key={folder.id}
-                title={folder.name}
+                key={`${folder.id} ${within}`}
+                title={placeName}
+                heading={heading}
+                viewSwitch={viewSwitch}
                 folderId={folder.id}
+                within={within}
+                onOpenFolder={enter}
+                onUp={() => path.length > 0 && goTo(path.slice(0, -1))}
                 text=""
                 revision={folders.revision}
                 onChange={reloadSoon}
-                onReview={(query, startAt) => reviewSet(folder.name, query, startAt)}
+                onReview={(query, startAt) => reviewSet(placeName, query, startAt)}
               />
             )}
             {view.screen === 'search' && (

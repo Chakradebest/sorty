@@ -1,11 +1,11 @@
 //! Lists of files: browsing, searching, sorting and filtering.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use rusqlite::{ToSql, named_params, params};
 
-use crate::database::{blob, read_path};
+use crate::database::blob;
+use crate::grouping::{Group, in_order};
 use crate::operations::read_file;
 use crate::{Engine, FileState, IndexedFile, Result};
 
@@ -38,6 +38,10 @@ pub struct PageRequest {
     pub filter: FileFilter,
     pub sort: Sort,
     pub descending: bool,
+    pub group: Group,
+    /// For [`Group::Date`]: when each period began, latest first, as files' dates are
+    /// stored.
+    pub days: Vec<u64>,
     pub offset: u32,
     pub limit: u32,
 }
@@ -47,13 +51,6 @@ pub struct Page {
     pub files: Vec<IndexedFile>,
     pub total: u64,
     pub bytes: u64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SubfolderCount {
-    pub path: PathBuf,
-    /// Including everything deeper.
-    pub files: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,7 +127,7 @@ impl Bound {
 }
 
 /// Files that are where Sorty last saw them.
-const PRESENT: [FileState; 3] = [FileState::Pending, FileState::Kept, FileState::Later];
+pub(crate) const PRESENT: [FileState; 3] = [FileState::Pending, FileState::Kept, FileState::Later];
 
 impl Engine {
     /// One part of a sorted, filtered list.
@@ -163,7 +160,11 @@ impl Engine {
         });
         // Sorting ids and fetching the few rows afterwards is many times faster
         // than sorting whole rows, far down a long list.
-        let order = format!("files.{column} {direction}, files.sort_name, files.id");
+        let (groups, group_direction) = request.group_columns();
+        let order = format!(
+            "{}files.{column} {direction}, files.sort_name, files.id",
+            in_order(&groups, group_direction)
+        );
         let mut query = database.prepare_cached(&format!(
             "SELECT files.*, folders.path AS folder
              FROM (SELECT files.id AS chosen {} AND {} ORDER BY {order} LIMIT :limit OFFSET :offset)
@@ -195,36 +196,6 @@ impl Engine {
         ))?;
         let ids = query.query_map(filter.parameters().as_slice(), |row| row.get(0))?;
         Ok(ids.collect::<rusqlite::Result<_>>()?)
-    }
-
-    /// The folders directly inside `within` that hold files.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the database does.
-    pub fn subfolders(&self, folder_id: i64, within: &Path) -> Result<Vec<SubfolderCount>> {
-        let database = self.database();
-        let mut query = database.prepare_cached(
-            "SELECT parent, count(*) FROM files
-             WHERE folder_id = ?1 AND state IN ('pending', 'kept', 'later') AND parent <> x''
-             GROUP BY parent",
-        )?;
-        let mut rows = query.query(params![folder_id])?;
-        let mut found = BTreeMap::<PathBuf, u64>::new();
-        while let Some(row) = rows.next()? {
-            let parent = read_path(row, "parent")?;
-            let child = parent
-                .strip_prefix(within)
-                .ok()
-                .and_then(|rest| rest.components().next());
-            if let Some(child) = child {
-                *found.entry(within.join(child)).or_default() += row.get::<_, u64>(1)?;
-            }
-        }
-        Ok(found
-            .into_iter()
-            .map(|(path, files)| SubfolderCount { path, files })
-            .collect())
     }
 
     /// The file types in one folder, or in all, most common first.

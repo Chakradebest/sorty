@@ -4,16 +4,16 @@
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use sorty_core::{Decision, Error, FileState, ItemResult, PageRequest, QueueRequest, check_name};
+use sorty_core::{Decision, Error, FileState, ItemResult, QueueRequest, check_name};
 use sorty_platform::shell;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::contract::{
     ActivityEntry, AppError, BatchResult, Destination, DuplicateGroup, DuplicateProgress,
-    EngineSettings, FailedFile, FilePage, FileQuery, FileType, Folder, InvalidName, LiveGlassLook,
-    Recovery, ReviewFile, ReviewQueue, Rule, RuleInput, RulePlan, SortBy, Subfolder, Summary,
-    TextPreview, WallpaperView, path_from_key,
+    EngineSettings, FailedFile, FileGroup, FilePage, FileQuery, FileType, Folder, FolderSizeEvent,
+    InvalidName, ListOrder, LiveGlassLook, Recovery, ReviewFile, ReviewQueue, Rule, RuleInput,
+    RulePlan, Subfolder, Summary, TextPreview, WallpaperView, path_from_key,
 };
 use crate::icon;
 use crate::preview::read_text;
@@ -279,28 +279,40 @@ pub fn recovery_report(state: State<'_, AppState>) -> Recovery {
 const PAGE: u32 = 100;
 const ACTIVITY_PAGE: u32 = 100;
 const DUPLICATES_EVENT: &str = "duplicates";
+const FOLDER_SIZE_EVENT: &str = "folder-size";
 
 #[tauri::command]
 pub async fn files_page(
     app: AppHandle,
     query: FileQuery,
-    sort: SortBy,
-    descending: bool,
+    order: ListOrder,
     offset: u32,
 ) -> Result<FilePage> {
     run(app, move |state| {
-        let page = state.engine.page(&PageRequest {
-            filter: query.into(),
-            sort: sort.into(),
-            descending,
-            offset,
-            limit: PAGE,
-        })?;
+        let page = state.engine.page(&order.request(query, offset, PAGE))?;
         Ok(FilePage {
             files: page.files.into_iter().map(ReviewFile::from).collect(),
             total: page.total,
             bytes: page.bytes,
         })
+    })
+    .await
+}
+
+/// The groups of the whole list, in its order. None without grouping.
+#[tauri::command]
+pub async fn files_groups(
+    app: AppHandle,
+    query: FileQuery,
+    order: ListOrder,
+) -> Result<Vec<FileGroup>> {
+    run(app, move |state| {
+        let in_one_folder = query.folder_id.is_some();
+        let groups = state.engine.groups(&order.request(query, 0, 0))?;
+        Ok(groups
+            .into_iter()
+            .map(|group| FileGroup::new(group, in_one_folder))
+            .collect())
     })
     .await
 }
@@ -320,6 +332,35 @@ pub async fn subfolders(app: AppHandle, folder_id: i64, within: String) -> Resul
         Ok(found.into_iter().map(Subfolder::from).collect())
     })
     .await
+}
+
+/// Measures the folders in one, and sends each size as an event as soon as it's known.
+/// Asking again, or about another folder, stops it.
+#[tauri::command]
+pub async fn folder_sizes(app: AppHandle, folder_id: i64, within: String) -> Result<()> {
+    let sender = app.clone();
+    run(app, move |state| {
+        let cancel = state.new_measurement();
+        let within = path_from_key(&within);
+        let send = |path: PathBuf, size| {
+            let event = FolderSizeEvent::new(folder_id, &path, size);
+            let _ = sender.emit_to(window::MAIN, FOLDER_SIZE_EVENT, event);
+        };
+        match state
+            .engine
+            .measure_subfolders(folder_id, &within, &cancel, send)
+        {
+            // Nobody is waiting for the answer any more.
+            Err(sorty_core::Error::Cancelled) => Ok(()),
+            result => result,
+        }
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn folder_sizes_stop(state: State<'_, AppState>) {
+    state.new_measurement();
 }
 
 #[tauri::command]

@@ -5,10 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyHistory, getHistory, updateHistory } from '@/features/review/session';
 import type { ActivityEntry } from '@/ipc/generated/ActivityEntry';
 import type { AppError } from '@/ipc/generated/AppError';
+import type { FileGroup } from '@/ipc/generated/FileGroup';
+import type { FileQuery } from '@/ipc/generated/FileQuery';
 import type { Folder } from '@/ipc/generated/Folder';
+import type { ListOrder } from '@/ipc/generated/ListOrder';
 import type { Recovery } from '@/ipc/generated/Recovery';
 import type { ReviewFile } from '@/ipc/generated/ReviewFile';
 import type { Rule } from '@/ipc/generated/Rule';
+import type { Subfolder } from '@/ipc/generated/Subfolder';
 import { getPreferences, setPreferences } from '@/lib/preferences';
 import { App } from './app';
 
@@ -47,9 +51,24 @@ interface Setup {
   /** Commands that fail, each time or once. */
   failures?: Record<string, AppError[]>;
   recovery?: Recovery;
+  /** Folders inside others, by the key of the one around them. */
+  inside?: Record<string, Subfolder[]>;
+  groups?: FileGroup[];
 }
 
-const quiet = ['files_summary', 'activity_page', 'rules_list', 'settings_get', 'duplicates_cancel'];
+const quiet = [
+  'files_summary',
+  'activity_page',
+  'rules_list',
+  'settings_get',
+  'duplicates_cancel',
+  'subfolders',
+  'folder_sizes',
+  'folder_sizes_stop',
+  'file_types',
+  'files_groups',
+  'files_page',
+];
 const activity: ActivityEntry[] = [
   {
     id: 8,
@@ -87,9 +106,23 @@ const rules: Rule[] = [
   },
 ];
 
+/** What was asked of the backend, in order. */
+let lists: { query: FileQuery; order: ListOrder }[] = [];
+let queues: FileQuery[] = [];
+
 /** A small stand-in for the backend that keeps the same rules. */
-function backend({ folders = [], files = [], added = null, failures = {}, recovery }: Setup) {
+function backend({
+  folders = [],
+  files = [],
+  added = null,
+  failures = {},
+  recovery,
+  inside = {},
+  groups = [],
+}: Setup) {
   const calls: string[] = [];
+  lists = [];
+  queues = [];
   const state = new Map(files.map((entry) => [entry.id, 'pending']));
   const done: { id: number; before: string }[] = [];
   const change = (id: number, next: string) => {
@@ -125,7 +158,17 @@ function backend({ folders = [], files = [], added = null, failures = {}, recove
       case 'folder_remove':
         folders = [];
         return null;
+      case 'subfolders':
+        return inside[(payload as { within: string }).within] ?? [];
+      case 'files_page':
+        lists.push(payload as unknown as (typeof lists)[number]);
+        return { files, total: files.length, bytes: files.length * 2048 };
+      case 'files_groups':
+        return groups;
+      case 'file_types':
+        return [];
       case 'review_queue': {
+        queues.push((payload as unknown as { query: FileQuery }).query);
         const { later, skipped, first } = args as unknown as {
           later: boolean;
           skipped: number[];
@@ -173,7 +216,7 @@ function backend({ folders = [], files = [], added = null, failures = {}, recove
           moves: [{ id: 1, name: 'one.txt', source: 'C:\\In', destination: 'C:\\Invoices' }],
         };
       case 'settings_get':
-        return { order: 'newest', includeHidden: false };
+        return { order: 'newest', group: 'none', includeHidden: false };
       case 'recovery_report':
         return recovery ?? { resolved: 0, unclear: [] };
       default:
@@ -190,11 +233,109 @@ const press = (key: string, options = {}) => fireEvent.keyDown(document.body, { 
 
 beforeEach(() => {
   updateHistory(() => emptyHistory);
-  setPreferences({ confirmTrash: false, showDetails: true });
+  setPreferences({
+    confirmTrash: false,
+    showDetails: true,
+    folderView: 'review',
+    insideFolders: true,
+    listSort: 'modified',
+    listDescending: true,
+    listGroup: 'none',
+  });
 });
 afterEach(() => {
   cleanup();
   clearMocks();
+});
+
+const subfolder = (key: string, name: string, pending = 0): Subfolder => ({
+  key,
+  name,
+  path: `${downloads.path}\\${name}`,
+  files: pending,
+  pending,
+  modifiedAt: 1_766_000_000_000,
+});
+
+describe('folders inside folders', () => {
+  const inside = { '': [subfolder('aa', 'Projects', 12)], aa: [subfolder('aabb', 'Web')] };
+
+  it('goes through a folder inside, and back out', async () => {
+    backend({ folders: [downloads], files: three, inside });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Open Projects' }));
+    await screen.findByRole('heading', { name: 'Projects', level: 1 });
+    expect(queues.at(-1)).toMatchObject({ folderId: 1, within: 'aa', recursive: true });
+    await user.click(await screen.findByRole('button', { name: 'Open Web' }));
+    await screen.findByRole('heading', { name: 'Web', level: 1 });
+    // The way back is shown, and Alt+Up takes one step of it.
+    const way = screen.getByRole('navigation', { name: 'Folder' });
+    expect(way.textContent).toBe('DownloadsProjects');
+    fireEvent.keyDown(document.body, { key: 'ArrowUp', altKey: true });
+    await screen.findByRole('heading', { name: 'Projects', level: 1 });
+    await user.click(screen.getByRole('button', { name: 'Back to Downloads' }));
+    await screen.findByRole('heading', { name: 'Downloads', level: 1 });
+    expect(queues.at(-1)).toMatchObject({ within: '' });
+  });
+
+  it('can leave out the files inside folders', async () => {
+    backend({ folders: [downloads], files: three, inside });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Sort and group' }));
+    await user.click(
+      await screen.findByRole('menuitemcheckbox', { name: 'Also files inside folders' }),
+    );
+    await waitFor(() => expect(queues.at(-1)?.recursive).toBe(false));
+  });
+
+  it('switches to a list of the same place, and remembers that', async () => {
+    backend({ folders: [downloads], files: three, inside });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Open Projects' }));
+    await user.click(await screen.findByRole('radio', { name: 'List' }));
+    await screen.findByText(/1 folder, 3 files/);
+    expect(lists.at(-1)?.query).toMatchObject({ within: 'aa', recursive: false });
+    expect(getPreferences().folderView).toBe('list');
+    // The folder in the sidebar leads back to the top, still as a list.
+    await user.click(screen.getByRole('button', { name: /Downloads.*to review/ }));
+    await waitFor(() => expect(lists.at(-1)?.query.within).toBe(''));
+  });
+
+  it('sorts and groups the list as chosen', async () => {
+    backend({
+      folders: [downloads],
+      files: three,
+      groups: [{ key: '3', folder: null, files: 3, bytes: 6144 }],
+    });
+    setPreferences({ folderView: 'list' });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Date modified' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Name' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Kind' }));
+    await waitFor(() =>
+      expect(lists.at(-1)?.order).toMatchObject({ sort: 'name', descending: false, group: 'kind' }),
+    );
+    // What "ascending" is called depends on what is sorted.
+    expect(screen.getByRole('menuitemradio', { name: 'A to Z' }).ariaChecked).toBe('true');
+    expect(getPreferences()).toMatchObject({ listSort: 'name', listGroup: 'kind' });
+  });
+
+  it('asks before looking into folders that were left out', async () => {
+    const calls = backend({
+      folders: [{ ...downloads, includeSubfolders: false }],
+      files: three,
+      inside,
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Open Projects' }));
+    await user.click(await screen.findByRole('button', { name: 'Include subfolders' }));
+    expect(calls).toEqual(['folder_set_subfolders {"id":1,"include":true}']);
+  });
 });
 
 describe('folders', () => {

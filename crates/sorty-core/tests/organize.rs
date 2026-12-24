@@ -18,9 +18,8 @@ fn page(world: &World, filter: FileFilter, sort: Sort) -> Vec<String> {
     let request = PageRequest {
         filter,
         sort,
-        descending: false,
-        offset: 0,
         limit: 100,
+        ..PageRequest::default()
     };
     let page = world.engine.page(&request).unwrap();
     assert_eq!(page.total as usize, page.files.len());
@@ -369,6 +368,7 @@ fn settings_change_order_and_hidden_files() {
             .set_settings(Settings {
                 order,
                 include_hidden: true,
+                ..Settings::default()
             })
             .unwrap();
         assert_eq!(world.engine.settings().unwrap().order, order);

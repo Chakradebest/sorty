@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sorty_core::{
-    BatchSummary, Error, FileFilter, FileState, FolderRefusal, IndexedFile, NameProblem,
-    RecycleError, RuleDraft, Settings, Sort, UndoFailure, display_name,
+    BatchSummary, Error, FileFilter, FileState, FolderRefusal, Group, IndexedFile, NameProblem,
+    PageRequest, RecycleError, RuleDraft, Settings, Sort, UndoFailure, display_name,
 };
 use sorty_platform::{decode_path, encode_path};
 
@@ -151,6 +151,10 @@ impl From<IndexedFile> for ReviewFile {
 /// From Windows' 100 ns intervals since 1601 to milliseconds since 1970.
 fn to_milliseconds(time: u64) -> i64 {
     (time / 10_000) as i64 - 11_644_473_600_000
+}
+
+fn from_milliseconds(time: i64) -> u64 {
+    u64::try_from(time + 11_644_473_600_000).unwrap_or_default() * 10_000
 }
 
 /// A smaller sheet of glass on the window's own, such as the sidebar.
@@ -354,8 +358,8 @@ impl From<FileQuery> for FileFilter {
     }
 }
 
-/// Subfolders are named by a key, because not every path survives as text. It only
-/// ever filters the index; it's never used to open anything.
+/// Subfolders are named by a key, because not every path survives as text. It filters
+/// the index, and the engine checks that it stays inside its folder before listing it.
 pub fn path_from_key(key: &str) -> PathBuf {
     let digits = key.as_bytes().as_chunks::<2>().0;
     let bytes: Option<Vec<u8>> = digits
@@ -387,6 +391,111 @@ pub enum SortBy {
     Type,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/ipc/generated/")
+)]
+pub enum GroupBy {
+    None,
+    Kind,
+    Type,
+    Date,
+    Size,
+    Name,
+    Folder,
+    Status,
+}
+
+impl From<GroupBy> for Group {
+    fn from(group: GroupBy) -> Self {
+        match group {
+            GroupBy::None => Self::None,
+            GroupBy::Kind => Self::Kind,
+            GroupBy::Type => Self::Type,
+            GroupBy::Date => Self::Date,
+            GroupBy::Size => Self::Size,
+            GroupBy::Name => Self::Name,
+            GroupBy::Folder => Self::Folder,
+            GroupBy::Status => Self::Status,
+        }
+    }
+}
+
+/// How a list is sorted and grouped.
+#[derive(Clone, Debug, Deserialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/ipc/generated/")
+)]
+pub struct ListOrder {
+    pub sort: SortBy,
+    pub descending: bool,
+    pub group: GroupBy,
+    /// When each period began, latest first, in milliseconds since 1970. Only the
+    /// interface knows the user's time zone.
+    #[cfg_attr(test, ts(type = "Array<number>"))]
+    pub days: Vec<i64>,
+}
+
+impl ListOrder {
+    pub fn request(self, query: FileQuery, offset: u32, limit: u32) -> PageRequest {
+        PageRequest {
+            filter: query.into(),
+            sort: self.sort.into(),
+            descending: self.descending,
+            group: self.group.into(),
+            days: self.days.into_iter().map(from_milliseconds).collect(),
+            offset,
+            limit,
+        }
+    }
+}
+
+/// Files that stand together in a list.
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/ipc/generated/")
+)]
+pub struct FileGroup {
+    /// Its meaning depends on what they are grouped by; see `Group` in the engine.
+    pub key: String,
+    /// The folder, if they are grouped by it: relative to the one the user added, or
+    /// in full where files come from several.
+    pub folder: Option<String>,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub files: u64,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub bytes: u64,
+}
+
+impl FileGroup {
+    pub fn new(group: sorty_core::FileGroup, in_one_folder: bool) -> Self {
+        let (key, folder) = match group.folder {
+            None => (group.key, None),
+            Some((root, inside)) => (
+                format!("{} {}", key_of(&root), key_of(&inside)),
+                Some(if in_one_folder {
+                    inside.to_string_lossy().into_owned()
+                } else {
+                    display_path(&root.join(inside))
+                }),
+            ),
+        };
+        Self {
+            key,
+            folder,
+            files: group.files,
+            bytes: group.bytes,
+        }
+    }
+}
+
 impl From<SortBy> for Sort {
     fn from(sort: SortBy) -> Self {
         match sort {
@@ -414,6 +523,7 @@ pub struct FilePage {
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     test,
     derive(ts_rs::TS),
@@ -422,12 +532,20 @@ pub struct FilePage {
 pub struct Subfolder {
     pub key: String,
     pub name: String,
+    /// For display only.
+    pub path: String,
+    /// Files Sorty knows in it, however deep.
     #[cfg_attr(test, ts(type = "number"))]
     pub files: u64,
+    /// Those of them that aren't decided yet.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub pending: u64,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub modified_at: i64,
 }
 
-impl From<sorty_core::SubfolderCount> for Subfolder {
-    fn from(folder: sorty_core::SubfolderCount) -> Self {
+impl From<sorty_core::Subfolder> for Subfolder {
+    fn from(folder: sorty_core::Subfolder) -> Self {
         Self {
             key: key_of(&folder.path),
             name: folder
@@ -435,7 +553,43 @@ impl From<sorty_core::SubfolderCount> for Subfolder {
                 .file_name()
                 .map(display_name)
                 .unwrap_or_default(),
+            path: display_path(&folder.full_path),
             files: folder.files,
+            pending: folder.pending,
+            modified_at: to_milliseconds(folder.modified),
+        }
+    }
+}
+
+/// Sent as the `folder-size` event when a subfolder has been measured.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/ipc/generated/")
+)]
+pub struct FolderSizeEvent {
+    #[cfg_attr(test, ts(type = "number"))]
+    pub folder_id: i64,
+    pub key: String,
+    /// Everything in it on the disk, hidden files too.
+    #[cfg_attr(test, ts(type = "number"))]
+    pub bytes: u64,
+    #[cfg_attr(test, ts(type = "number"))]
+    pub files: u64,
+    /// False if something in it couldn't be read, so there may be more.
+    pub complete: bool,
+}
+
+impl FolderSizeEvent {
+    pub fn new(folder_id: i64, path: &Path, size: sorty_core::FolderSize) -> Self {
+        Self {
+            folder_id,
+            key: key_of(path),
+            bytes: size.bytes,
+            files: size.files,
+            complete: size.complete,
         }
     }
 }
@@ -760,7 +914,21 @@ pub enum ReviewOrder {
     Newest,
     Oldest,
     Largest,
+    Smallest,
     Name,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    test,
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../src/ipc/generated/")
+)]
+pub enum ReviewGroup {
+    None,
+    Folder,
+    Kind,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -772,18 +940,25 @@ pub enum ReviewOrder {
 )]
 pub struct EngineSettings {
     pub order: ReviewOrder,
+    pub group: ReviewGroup,
     pub include_hidden: bool,
 }
 
 impl From<Settings> for EngineSettings {
     fn from(settings: Settings) -> Self {
-        use sorty_core::ReviewOrder as Order;
+        use sorty_core::{ReviewGroup as Group, ReviewOrder as Order};
         Self {
             order: match settings.order {
                 Order::Newest => ReviewOrder::Newest,
                 Order::Oldest => ReviewOrder::Oldest,
                 Order::Largest => ReviewOrder::Largest,
+                Order::Smallest => ReviewOrder::Smallest,
                 Order::Name => ReviewOrder::Name,
+            },
+            group: match settings.group {
+                Group::None => ReviewGroup::None,
+                Group::Folder => ReviewGroup::Folder,
+                Group::Kind => ReviewGroup::Kind,
             },
             include_hidden: settings.include_hidden,
         }
@@ -792,13 +967,19 @@ impl From<Settings> for EngineSettings {
 
 impl From<EngineSettings> for Settings {
     fn from(settings: EngineSettings) -> Self {
-        use sorty_core::ReviewOrder as Order;
+        use sorty_core::{ReviewGroup as Group, ReviewOrder as Order};
         Self {
             order: match settings.order {
                 ReviewOrder::Newest => Order::Newest,
                 ReviewOrder::Oldest => Order::Oldest,
                 ReviewOrder::Largest => Order::Largest,
+                ReviewOrder::Smallest => Order::Smallest,
                 ReviewOrder::Name => Order::Name,
+            },
+            group: match settings.group {
+                ReviewGroup::None => Group::None,
+                ReviewGroup::Folder => Group::Folder,
+                ReviewGroup::Kind => Group::Kind,
             },
             include_hidden: settings.include_hidden,
         }
@@ -962,5 +1143,10 @@ mod tests {
     #[test]
     fn converts_dates() {
         assert_eq!(to_milliseconds(133_801_632_000_000_000), 1_735_689_600_000);
+        assert_eq!(
+            from_milliseconds(1_735_689_600_000),
+            133_801_632_000_000_000
+        );
+        assert_eq!(from_milliseconds(i64::MIN / 2), 0);
     }
 }

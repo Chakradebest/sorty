@@ -195,6 +195,9 @@ export function useReview(source: Source, { revision, onChange, startAt }: Revie
     await load();
   }, [load]);
 
+  /** Begins with the first file again, such as after the order was changed. */
+  const restart = useCallback(() => load(), [load]);
+
   const state: ReviewState = {
     current: files && (files[0] ?? null),
     upcoming: files?.slice(1) ?? [],
@@ -202,7 +205,7 @@ export function useReview(source: Source, { revision, onChange, startAt }: Revie
     busy,
     motion,
   };
-  return { state, act, rename, step, reviewSkipped, report };
+  return { state, act, rename, step, reviewSkipped, restart, report };
 }
 
 export type Review = ReturnType<typeof useReview>;

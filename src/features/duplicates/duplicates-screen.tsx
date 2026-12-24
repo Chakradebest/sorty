@@ -1,10 +1,11 @@
 import { CircleCheck, Copy, Trash2, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { EmptyState } from '@/components/empty-state';
 import { GlassBar } from '@/components/glass-bar';
 import { Progress } from '@/components/progress';
+import { Select } from '@/components/select';
 import { useBatch } from '@/features/batch/use-batch';
 import { FileKindIcon } from '@/features/files/file-kind-icon';
 import { ActionButton } from '@/features/review/action-bar';
@@ -13,6 +14,7 @@ import type { DuplicateGroup } from '@/ipc/generated/DuplicateGroup';
 import type { DuplicateProgress } from '@/ipc/generated/DuplicateProgress';
 import { formatCount, formatDateTime, formatSize, plural } from '@/lib/format';
 import { system } from '@/lib/system';
+import { type DuplicateOrder, duplicateOrders, sortGroups } from './sort-groups';
 
 /** Groups drawn at first, and added with each "Show more". */
 const SHOWN = 100;
@@ -23,6 +25,8 @@ export function DuplicatesScreen({ onChange }: { onChange: () => void }) {
   const [progress, setProgress] = useState<DuplicateProgress>();
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [shown, setShown] = useState(SHOWN);
+  const [order, setOrder] = useState<DuplicateOrder>('space');
+  const orderLabel = useId();
 
   const search = useCallback(async () => {
     setSearching(true);
@@ -114,43 +118,54 @@ export function DuplicatesScreen({ onChange }: { onChange: () => void }) {
         <p className="grow truncate text-text-2 tabular-nums">
           {plural(groups.length, 'group', 'groups')}, {formatSize(wasted)} in extra copies
         </p>
+        <span id={orderLabel} className="sr-only">
+          Sort by
+        </span>
+        <Select
+          aria-labelledby={orderLabel}
+          value={order}
+          options={duplicateOrders}
+          onValueChange={setOrder}
+        />
         <Button onClick={chooseSpares}>Select all but the oldest</Button>
         <Button tone="quiet" onClick={() => void search()}>
           Search again
         </Button>
       </header>
       <ul className="min-h-0 grow overflow-y-auto px-6 pb-action-bar">
-        {groups.slice(0, shown).map(({ files, wasted: extra }) => {
-          const staying = files.filter(({ id }) => !chosen.has(id)).length;
-          return (
-            <li key={files[0]?.id} className="border-b border-line py-3">
-              <h2 className="pb-1 text-caption text-text-2 tabular-nums">
-                {plural(files.length, 'copy', 'copies')} of {formatSize(files[0]?.size ?? 0)}, so{' '}
-                {formatSize(extra)} extra
-              </h2>
-              {files.map((file) => (
-                <Checkbox
-                  key={file.id}
-                  checked={chosen.has(file.id)}
-                  // One copy always stays, so the last unselected one can't be selected.
-                  disabled={staying === 1 && !chosen.has(file.id)}
-                  onCheckedChange={() => toggle(file.id)}
-                >
-                  <span className="flex min-w-0 items-center gap-3 py-1">
-                    <FileKindIcon kind={file.kind} />
-                    <span className="min-w-0">
-                      <span className="block truncate">{file.name}</span>
-                      <span className="block truncate text-caption text-text-2">
-                        {staying === 1 && !chosen.has(file.id) && 'Stays. '}
-                        {file.location}, {formatDateTime(file.modifiedAt)}
+        {sortGroups(groups, order)
+          .slice(0, shown)
+          .map(({ files, wasted: extra }) => {
+            const staying = files.filter(({ id }) => !chosen.has(id)).length;
+            return (
+              <li key={files[0]?.id} className="border-b border-line py-3">
+                <h2 className="pb-1 text-caption text-text-2 tabular-nums">
+                  {plural(files.length, 'copy', 'copies')} of {formatSize(files[0]?.size ?? 0)}, so{' '}
+                  {formatSize(extra)} extra
+                </h2>
+                {files.map((file) => (
+                  <Checkbox
+                    key={file.id}
+                    checked={chosen.has(file.id)}
+                    // One copy always stays, so the last unselected one can't be selected.
+                    disabled={staying === 1 && !chosen.has(file.id)}
+                    onCheckedChange={() => toggle(file.id)}
+                  >
+                    <span className="flex min-w-0 items-center gap-3 py-1">
+                      <FileKindIcon kind={file.kind} />
+                      <span className="min-w-0">
+                        <span className="block truncate">{file.name}</span>
+                        <span className="block truncate text-caption text-text-2">
+                          {staying === 1 && !chosen.has(file.id) && 'Stays. '}
+                          {file.location}, {formatDateTime(file.modifiedAt)}
+                        </span>
                       </span>
                     </span>
-                  </span>
-                </Checkbox>
-              ))}
-            </li>
-          );
-        })}
+                  </Checkbox>
+                ))}
+              </li>
+            );
+          })}
         {groups.length > shown && (
           <li className="flex justify-center py-6">
             <Button onClick={() => setShown(shown + SHOWN)}>Show more</Button>

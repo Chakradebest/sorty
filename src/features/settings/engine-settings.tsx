@@ -3,19 +3,12 @@ import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/dialog';
 import { Select } from '@/components/select';
 import { Switch } from '@/components/switch';
+import { reviewGroups, reviewOrders } from '@/features/review/orders';
 import { emptyHistory, updateHistory } from '@/features/review/session';
 import { api } from '@/ipc/client';
 import type { EngineSettings as Settings } from '@/ipc/generated/EngineSettings';
-import type { ReviewOrder } from '@/ipc/generated/ReviewOrder';
 import { system } from '@/lib/system';
 import { Setting } from './setting';
-
-const orders: readonly { value: ReviewOrder; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'largest', label: 'Largest first' },
-  { value: 'name', label: 'By name' },
-];
 
 /** Settings that the backend keeps, because they change what it does. */
 export function EngineSettings({ onCleared }: { onCleared: () => void }) {
@@ -36,8 +29,16 @@ export function EngineSettings({ onCleared }: { onCleared: () => void }) {
         <Select
           aria-labelledby={`${id}-order`}
           value={settings.order}
-          options={orders}
+          options={reviewOrders}
           onValueChange={(order) => change({ order })}
+        />
+      </Setting>
+      <Setting id={`${id}-group`} label="Keep together while reviewing">
+        <Select
+          aria-labelledby={`${id}-group`}
+          value={settings.group}
+          options={reviewGroups}
+          onValueChange={(group) => change({ group })}
         />
       </Setting>
       <Setting

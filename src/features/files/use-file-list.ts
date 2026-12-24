@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/ipc/client';
+import type { FileGroup } from '@/ipc/generated/FileGroup';
 import type { FileQuery } from '@/ipc/generated/FileQuery';
+import type { ListOrder } from '@/ipc/generated/ListOrder';
 import type { ReviewFile } from '@/ipc/generated/ReviewFile';
-import type { SortBy } from '@/ipc/generated/SortBy';
 
 /** Matches PAGE in src-tauri/src/commands.rs. */
 const PAGE = 100;
@@ -11,6 +12,8 @@ export interface FileList {
   /** `undefined` until the first answer. */
   readonly total: number | undefined;
   readonly bytes: number;
+  /** Of the whole list, in its order. Empty without grouping. */
+  readonly groups: readonly FileGroup[];
   /** `undefined` while that part of the list is still loading. */
   readonly at: (index: number) => ReviewFile | undefined;
   /** Loads whatever part of the list is on screen. */
@@ -18,31 +21,33 @@ export interface FileList {
 }
 
 /** A list of any length, of which only the parts on screen are loaded. */
-export function useFileList(
-  query: FileQuery,
-  sort: SortBy,
-  descending: boolean,
-  revision: number,
-): FileList {
-  const [state, setState] = useState<{ total: number; bytes: number }>();
+export function useFileList(query: FileQuery, order: ListOrder, revision: number): FileList {
+  const [state, setState] = useState<Pick<FileList, 'total' | 'bytes' | 'groups'>>();
   const [pages, setPages] = useState<ReadonlyMap<number, readonly ReviewFile[]>>(new Map());
   const asked = useRef(new Set<number>());
   /** Answers about an older version of the list are ignored. */
   const version = useRef(0);
   const visible = useRef<[number, number]>([0, 0]);
-  const key = JSON.stringify([query, sort, descending]);
+  const key = JSON.stringify([query, order]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for all three.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for both.
   const load = useCallback(
     async (page: number, fresh = false) => {
       if (asked.current.has(page)) return;
       asked.current.add(page);
       const question = version.current;
-      const result = await api.listFiles(query, sort, descending, page * PAGE);
+      const [{ total, bytes, files }, groups] = await Promise.all([
+        api.listFiles(query, order, page * PAGE),
+        fresh && order.group !== 'none' ? api.listGroups(query, order) : null,
+      ]);
       if (question !== version.current) return;
-      setState({ total: result.total, bytes: result.bytes });
+      setState((known) => ({
+        total,
+        bytes,
+        groups: groups ?? (fresh ? [] : (known?.groups ?? [])),
+      }));
       // The old rows stay until the new ones are here, so nothing flickers.
-      setPages((known) => new Map(fresh ? [] : known).set(page, result.files));
+      setPages((known) => new Map(fresh ? [] : known).set(page, files));
     },
     [key],
   );
@@ -68,6 +73,7 @@ export function useFileList(
   return {
     total: state?.total,
     bytes: state?.bytes ?? 0,
+    groups: state?.groups ?? [],
     at: (index) => pages.get(Math.floor(index / PAGE))?.[index % PAGE],
     show,
   };

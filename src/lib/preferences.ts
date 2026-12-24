@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import type { GroupBy } from '@/ipc/generated/GroupBy';
+import type { SortBy } from '@/ipc/generated/SortBy';
 import { isColor, noOwnColors, type OwnColors, personalize } from '@/themes/personal';
 import { type Theme as ColorTheme, defaultTheme, findTheme, themes } from '@/themes/themes';
 import { isLight } from './edition';
@@ -23,6 +25,22 @@ export const bars = ['floating', 'icons', 'docked'] as const;
  */
 export const backdrops = ['colors', 'wallpaper', 'live'] as const;
 export const sidebars = ['full', 'rail'] as const;
+
+/** How a folder opens: one file at a time, or as a list. */
+export const folderViews = ['review', 'list'] as const;
+export const sorts: readonly SortBy[] = ['modified', 'created', 'name', 'size', 'type'];
+export const groupings: readonly GroupBy[] = [
+  'none',
+  'kind',
+  'type',
+  'date',
+  'size',
+  'name',
+  'folder',
+  'status',
+];
+/** Order of the folders in the sidebar. */
+export const folderOrders = ['added', 'name', 'size', 'left'] as const;
 
 /** What the glass is like. All are shares from 0 to 100, but the angle is in degrees. */
 export interface GlassLook {
@@ -89,6 +107,13 @@ export interface Preferences {
   /** Ask before each file goes to the Recycle Bin. */
   readonly confirmTrash: boolean;
   readonly showDetails: boolean;
+  readonly folderView: (typeof folderViews)[number];
+  /** Going through a folder also covers the files in the folders inside it. */
+  readonly insideFolders: boolean;
+  readonly listSort: SortBy;
+  readonly listDescending: boolean;
+  readonly listGroup: GroupBy;
+  readonly folderOrder: (typeof folderOrders)[number];
 }
 
 export interface Appearance {
@@ -117,6 +142,12 @@ const defaults: Preferences = {
   folderColors: {},
   confirmTrash: false,
   showDetails: true,
+  folderView: 'review',
+  insideFolders: true,
+  listSort: 'modified',
+  listDescending: true,
+  listGroup: 'none',
+  folderOrder: 'added',
 };
 const listeners = new Set<() => void>();
 let current = forEdition(parsePreferences(localStorage.getItem(STORAGE_KEY)));
@@ -134,7 +165,15 @@ export function parsePreferences(stored: string | null): Preferences {
     if (typeof value !== 'object' || value === null) return defaults;
     const saved = value as Record<string, unknown>;
     const flag = (
-      name: 'transparency' | 'playful' | 'sounds' | 'glassSounds' | 'confirmTrash' | 'showDetails',
+      name:
+        | 'transparency'
+        | 'playful'
+        | 'sounds'
+        | 'glassSounds'
+        | 'confirmTrash'
+        | 'showDetails'
+        | 'insideFolders'
+        | 'listDescending',
     ) => {
       const stored = saved[name];
       return typeof stored === 'boolean' ? stored : defaults[name];
@@ -165,6 +204,13 @@ export function parsePreferences(stored: string | null): Preferences {
       ),
       confirmTrash: flag('confirmTrash'),
       showDetails: flag('showDetails'),
+      folderView: folderViews.find((known) => known === saved.folderView) ?? defaults.folderView,
+      insideFolders: flag('insideFolders'),
+      listSort: sorts.find((known) => known === saved.listSort) ?? defaults.listSort,
+      listDescending: flag('listDescending'),
+      listGroup: groupings.find((known) => known === saved.listGroup) ?? defaults.listGroup,
+      folderOrder:
+        folderOrders.find((known) => known === saved.folderOrder) ?? defaults.folderOrder,
     };
   } catch {
     return defaults;

@@ -30,13 +30,14 @@ pub struct Queue {
 }
 
 impl Engine {
-    /// The next files to review, folder by folder, in the order set by the user.
+    /// The next files to review, grouped and in the order set by the user.
     ///
     /// # Errors
     ///
     /// Fails if the database does.
     pub fn queue(&self, request: &QueueRequest) -> Result<Queue> {
-        let order = self.settings()?.order.sql();
+        let settings = self.settings()?;
+        let (group, order) = (settings.group.sql(), settings.order.sql());
         // The user can pick a file they decided on earlier, to think again.
         let from = format!(
             "{} AND files.id NOT IN (SELECT value FROM json_each(:skipped))
@@ -58,7 +59,7 @@ impl Engine {
         });
         let mut query = database.prepare_cached(&format!(
             "SELECT files.*, folders.path AS folder {from}
-             ORDER BY files.id = :first DESC, folders.added_at, folder_id, {order}, files.id
+             ORDER BY files.id = :first DESC, {group}{order}, files.id
              LIMIT :limit"
         ))?;
         let rows = query.query_map(parameters.as_slice(), read_file)?;

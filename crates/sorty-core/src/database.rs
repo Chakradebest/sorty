@@ -141,6 +141,7 @@ fn try_open(path: &Path) -> rusqlite::Result<Connection> {
             Ok(name.contains(context.get_raw(1).as_str()?))
         },
     )?;
+    crate::grouping::register(&connection)?;
     let version: usize = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     for (index, migration) in MIGRATIONS.iter().enumerate().skip(version) {
         let transaction = connection.transaction()?;

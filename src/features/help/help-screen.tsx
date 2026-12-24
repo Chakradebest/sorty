@@ -74,9 +74,17 @@ export function HelpScreen({ onAddFolder, onOpenSettings }: HelpScreenProps) {
 
       <h2 className="mt-8 mb-2 font-strong">Many files at once</h2>
       <dl>
-        <Row name="Show as list">
-          The list button at the top right shows the whole folder. Select several files to move or
-          trash them together.
+        <Row name="List">
+          The switch at the top changes between One by one and List. The list shows a whole folder.
+          Select several files to move or trash them together.
+        </Row>
+        <Row name="Folders in a folder" keys={['Alt+↑']}>
+          They stand above the files, each with the size of everything in it. Click one to open it.
+          The arrow at the top, or a name beside it, leads back out.
+        </Row>
+        <Row name="Sort and group">
+          The button with two arrows decides what comes first and what stands together, such as
+          pictures, dates or sizes. Sorty remembers your choice.
         </Row>
         <Row name="Search" keys={['Ctrl+F']}>
           Finds files by name in every folder you added.

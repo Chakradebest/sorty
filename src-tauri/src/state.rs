@@ -32,7 +32,16 @@ pub struct AppState {
     live_glass: Mutex<Option<sorty_platform::LiveGlass>>,
     /// Cancel flag of the search for duplicates.
     search: Mutex<Arc<AtomicBool>>,
+    /// The same for measuring folders.
+    measurement: Mutex<Arc<AtomicBool>>,
     recovery: Mutex<Recovery>,
+}
+
+fn renew(running: &Mutex<Arc<AtomicBool>>) -> Arc<AtomicBool> {
+    let mut cancel = running.lock().unwrap_or_else(PoisonError::into_inner);
+    cancel.store(true, Ordering::Relaxed);
+    *cancel = Arc::default();
+    Arc::clone(&cancel)
 }
 
 impl AppState {
@@ -55,6 +64,7 @@ impl AppState {
             #[cfg(windows)]
             live_glass: Mutex::default(),
             search: Mutex::default(),
+            measurement: Mutex::default(),
         }
     }
 
@@ -117,11 +127,14 @@ impl AppState {
         Some(version.finish() as u32)
     }
 
+    /// Stops the search that is running, for another one or none.
     pub fn new_search(&self) -> Arc<AtomicBool> {
-        let mut search = self.search.lock().unwrap_or_else(PoisonError::into_inner);
-        search.store(true, Ordering::Relaxed);
-        *search = Arc::default();
-        Arc::clone(&search)
+        renew(&self.search)
+    }
+
+    /// The same for measuring folders.
+    pub fn new_measurement(&self) -> Arc<AtomicBool> {
+        renew(&self.measurement)
     }
 
     pub fn cancel_search(&self) {
@@ -130,6 +143,7 @@ impl AppState {
 
     pub fn cancel_all(&self) {
         self.cancel_search();
+        self.new_measurement();
         for cancel in self.scans().values() {
             cancel.store(true, Ordering::Relaxed);
         }

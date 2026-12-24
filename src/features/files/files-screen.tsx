@@ -1,81 +1,69 @@
-import {
-  ArrowDownWideNarrow,
-  ArrowUpNarrowWide,
-  Check,
-  ChevronRight,
-  Filter,
-  Folder as FolderIcon,
-  FolderInput,
-  Play,
-  SearchX,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { Check, Filter, FolderInput, Play, SearchX, Trash2, X } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { GlassBar } from '@/components/glass-bar';
-import { IconButton } from '@/components/icon-button';
 import { Menu, MenuItem, MenuSeparator } from '@/components/menu';
-import { Select } from '@/components/select';
 import { useBatch } from '@/features/batch/use-batch';
+import type { Place } from '@/features/folders/place';
+import { sortFolders, useSubfolders } from '@/features/folders/use-subfolders';
 import { ActionButton } from '@/features/review/action-bar';
 import { DestinationMenu } from '@/features/review/destination-menu';
 import { api } from '@/ipc/client';
 import type { Destination } from '@/ipc/generated/Destination';
 import type { FileQuery } from '@/ipc/generated/FileQuery';
 import type { FileType } from '@/ipc/generated/FileType';
-import type { SortBy } from '@/ipc/generated/SortBy';
-import type { Subfolder } from '@/ipc/generated/Subfolder';
+import type { ListOrder } from '@/ipc/generated/ListOrder';
 import { formatCount, formatSize, plural } from '@/lib/format';
+import { usePreferences } from '@/lib/preferences';
 import { system } from '@/lib/system';
 import { FileTable } from './file-table';
+import { groupLabel, periodsOf } from './groups';
+import { layOut, type Section } from './layout';
+import { OrderMenu } from './order-menu';
 import { useFileList } from './use-file-list';
 
-const sorts: readonly { value: SortBy; label: string }[] = [
-  { value: 'modified', label: 'Date modified' },
-  { value: 'created', label: 'Date created' },
-  { value: 'name', label: 'Name' },
-  { value: 'size', label: 'Size' },
-  { value: 'type', label: 'Type' },
-];
-
 interface FilesScreenProps {
+  /** Name of what is listed, such as a folder. */
   title: string;
+  /** The same, or the way there. */
+  heading?: ReactNode;
+  /** Switches to another way of looking at it. */
+  viewSwitch?: ReactNode;
   /** `null` to search every folder. */
   folderId: number | null;
+  /** Key of a subfolder, or empty for the folder itself. */
+  within?: string;
   text: string;
   revision: number;
   onChange: () => void;
+  onOpenFolder?: (place: Place) => void;
+  onUp?: () => void;
   /** Goes through these files one at a time, beginning with one if given. */
   onReview: (query: FileQuery, startAt?: number) => void;
 }
 
-interface Place {
-  readonly key: string;
-  readonly name: string;
-}
-
 export function FilesScreen({
   title,
+  heading,
+  viewSwitch,
   folderId,
+  within = '',
   text,
   revision,
   onChange,
+  onOpenFolder,
+  onUp,
   onReview,
 }: FilesScreenProps) {
-  const sortLabel = useId();
-  const [path, setPath] = useState<readonly Place[]>([]);
-  const [folders, setFolders] = useState<readonly Subfolder[]>([]);
+  const { listSort, listDescending, listGroup } = usePreferences();
   const [types, setTypes] = useState<readonly FileType[]>([]);
   const [extensions, setExtensions] = useState<readonly string[]>([]);
-  const [sort, setSort] = useState<SortBy>('modified');
-  const [descending, setDescending] = useState(true);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [destinations, setDestinations] = useState<readonly Destination[] | null>(null);
   const [changes, setChanges] = useState(0);
 
-  const within = path.at(-1)?.key ?? '';
   // Looking for something means looking everywhere below here.
   const narrowed = text.trim() !== '' || extensions.length > 0 || folderId === null;
   const query: FileQuery = {
@@ -85,7 +73,15 @@ export function FilesScreen({
     text,
     extensions: [...extensions],
   };
-  const list = useFileList(query, sort, descending, revision + changes);
+  const today = new Date().toDateString();
+  const periods = useMemo(() => periodsOf(new Date(today)), [today]);
+  const order: ListOrder = {
+    sort: listSort,
+    descending: listDescending,
+    group: listGroup,
+    days: listGroup === 'date' ? periods.map(({ start }) => start) : [],
+  };
+  const list = useFileList(query, order, revision + changes);
   const changed = useCallback(() => {
     setSelected(new Set());
     setChanges((count) => count + 1);
@@ -93,11 +89,59 @@ export function FilesScreen({
   }, [onChange]);
   const batch = useBatch(changed);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: changes on disk can change both.
+  const inside = useSubfolders(narrowed ? null : folderId, within, revision + changes);
+  const folders = useMemo(
+    () => sortFolders(inside ?? [], listSort, listDescending),
+    [inside, listSort, listDescending],
+  );
+  // Both appear together, or the files would jump down when the folders arrive.
+  const isLoaded = list.total !== undefined && (narrowed || inside !== undefined);
+  const sizes = folders.map(({ size }) => size?.bytes);
+  const folderBytes = sizes.every((bytes) => bytes !== undefined)
+    ? sizes.reduce((sum, bytes) => sum + bytes, 0)
+    : undefined;
+
+  const sections: Section[] = [];
+  if (folders.length > 0) {
+    sections.push({
+      key: 'folders',
+      kind: 'folder',
+      label: 'Folders',
+      count: folders.length,
+      bytes: folderBytes,
+    });
+  }
+  if (listGroup === 'none' || list.groups.length === 0) {
+    sections.push({
+      key: 'files',
+      kind: 'file',
+      label: folders.length > 0 && list.total ? 'Files' : null,
+      count: list.total ?? 0,
+      bytes: list.bytes,
+    });
+  } else {
+    for (const group of list.groups) {
+      sections.push({
+        key: `${listGroup} ${group.key}`,
+        kind: 'file',
+        label: groupLabel(listGroup, group, { periods, here: title }),
+        count: group.files,
+        bytes: group.bytes,
+      });
+    }
+  }
+  const layout = layOut(sections, closed);
+  const toggleSection = ({ key }: Section) =>
+    setClosed((known) => {
+      const next = new Set(known);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changes on disk can change them.
   useEffect(() => {
-    if (folderId !== null) void api.subfolders(folderId, within).then(setFolders);
     void api.fileTypes(folderId).then(setTypes);
-  }, [folderId, within, revision, changes]);
+  }, [folderId, revision, changes]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another list, another selection.
   useEffect(() => setSelected(new Set()), [folderId, within, text, extensions]);
@@ -144,11 +188,19 @@ export function FilesScreen({
   return (
     <div data-fills className="relative flex min-h-0 grow flex-col">
       <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 px-6 py-2">
-        <h1 className="min-w-0 truncate font-display text-file-name font-strong">{title}</h1>
+        {heading ?? (
+          <h1 className="min-w-0 truncate font-display text-file-name font-strong">{title}</h1>
+        )}
         <p role="status" className="grow truncate text-text-2 tabular-nums">
-          {list.total !== undefined &&
-            `${plural(list.total, 'file', 'files')}, ${formatSize(list.bytes)}`}
+          {isLoaded &&
+            [
+              ...(folders.length > 0 ? [plural(folders.length, 'folder', 'folders')] : []),
+              plural(list.total ?? 0, 'file', 'files'),
+              // The size of everything in here, once it is known.
+              ...(folderBytes === undefined ? [] : [formatSize(list.bytes + folderBytes)]),
+            ].join(', ')}
         </p>
+        {viewSwitch}
         <Menu
           align="end"
           trigger={
@@ -178,77 +230,37 @@ export function FilesScreen({
             ))}
           </div>
         </Menu>
-        <span id={sortLabel} className="sr-only">
-          Sort by
-        </span>
-        <Select aria-labelledby={sortLabel} value={sort} options={sorts} onValueChange={setSort} />
-        <IconButton
-          icon={descending ? ArrowDownWideNarrow : ArrowUpNarrowWide}
-          label={descending ? 'Sorted high to low' : 'Sorted low to high'}
-          onClick={() => setDescending(!descending)}
-        />
-        <Button icon={Play} disabled={!list.total} onClick={() => onReview(query)}>
-          Review these
-        </Button>
+        <OrderMenu acrossFolders={narrowed} />
+        {narrowed && (
+          <Button icon={Play} disabled={!list.total} onClick={() => onReview(query)}>
+            Review these
+          </Button>
+        )}
       </header>
 
-      {folderId !== null && path.length > 0 && (
-        <nav aria-label="Folder" className="flex flex-wrap items-center gap-1 px-5 pb-2">
-          {[{ key: '', name: title }, ...path].map((place, depth) => (
-            <span key={place.key} className="flex items-center gap-1">
-              {depth > 0 && <ChevronRight aria-hidden size={16} className="text-text-3" />}
-              <button
-                type="button"
-                aria-current={depth === path.length ? 'location' : undefined}
-                onClick={() => setPath(path.slice(0, depth))}
-                className="rounded-small px-1 hover:bg-hover aria-[current=location]:font-strong"
-              >
-                {place.name}
-              </button>
-            </span>
-          ))}
-        </nav>
-      )}
-      {folderId !== null && !narrowed && folders.length > 0 && (
-        <ul
-          aria-label="Subfolders"
-          className="flex max-h-28 shrink-0 flex-wrap gap-2 overflow-y-auto px-6 pb-3"
-        >
-          {folders.map((folder) => (
-            <li key={folder.key}>
-              <button
-                type="button"
-                onClick={() => setPath([...path, folder])}
-                className="flex h-control items-center gap-2 rounded-control border border-line px-3 hover:bg-hover active:bg-pressed"
-              >
-                <FolderIcon aria-hidden size={16} strokeWidth={1.5} />
-                <span className="max-w-60 truncate">{folder.name}</span>
-                <span className="text-caption text-text-2 tabular-nums">
-                  {formatCount(folder.files)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {list.total === 0 ? (
-        <EmptyState icon={SearchX} title={narrowed ? 'No matching files' : 'No files here'}>
+      {isLoaded && list.total === 0 && folders.length === 0 && (
+        <EmptyState icon={SearchX} title={narrowed ? 'No matching files' : 'Nothing here'}>
           {narrowed
             ? 'Try a shorter part of the name, or another type.'
-            : folders.length > 0
-              ? 'The files are in the folders above.'
-              : 'New files show up here when you open Sorty.'}
+            : 'New files and folders show up here when you open Sorty.'}
         </EmptyState>
-      ) : (
+      )}
+      {isLoaded && layout.count > 0 && (
         <FileTable
+          layout={layout}
+          folders={folders}
           list={list}
+          closed={closed}
+          onToggle={toggleSection}
           selected={selected}
           onSelect={setSelected}
           onSelectAll={() => void api.allFileIds(query).then((all) => setSelected(new Set(all)))}
           onOpen={(file) => onReview(query, file.id)}
+          onOpenFolder={(folder) => onOpenFolder?.(folder)}
+          onUp={() => onUp?.()}
           onTrash={trash}
           showLocation={narrowed}
+          showCreated={listSort === 'created'}
         />
       )}
 

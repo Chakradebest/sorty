@@ -46,6 +46,7 @@ import { isPhoto, keepPhotos, loadPhoto, usePhotoRoom } from './previews/photos'
 import { Preview } from './previews/preview';
 import type { Tones } from './previews/tone';
 import { RenameDialog } from './rename-dialog';
+import { ReviewOrderMenu } from './review-order-menu';
 import { type ActionKind, reviewed, type Source, sessionOf, useHistory } from './session';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { useReview } from './use-review';
@@ -54,6 +55,12 @@ import { useShortcuts } from './use-shortcuts';
 interface ReviewScreenProps {
   source: Source;
   title: string;
+  /** The same, or the way there. */
+  heading?: ReactNode;
+  /** Switches to another way of looking at it. */
+  viewSwitch?: ReactNode;
+  /** The folders in here, to go into one. */
+  inside?: ReactNode;
   /** Shown above the file, such as folders that couldn't be read. */
   notice?: ReactNode;
   /** Files found so far, while a scan is running. */
@@ -77,6 +84,9 @@ type Dialog =
 export function ReviewScreen({
   source,
   title,
+  heading,
+  viewSwitch,
+  inside,
   notice,
   scanned,
   revision,
@@ -297,14 +307,15 @@ export function ReviewScreen({
 
   return (
     <div className="review-screen flex min-h-0 grow flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center gap-2 pr-3 pl-6">
-        <h1 className="truncate font-display text-file-name font-strong">{title}</h1>
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 pr-3 pl-6">
+        {heading ?? <h1 className="truncate font-display text-file-name font-strong">{title}</h1>}
         <p role="status" className="ml-2 grow truncate text-text-2 tabular-nums">
           {scanned !== undefined && !current
             ? `Looking for files… ${formatCount(scanned)}`
             : total > 0 && `${formatCount(done)} of ${formatCount(total)} reviewed`}
         </p>
         {playful && <RunBadge />}
+        {viewSwitch}
         <Glass part="bar" panel className="app-tools flex items-center gap-1">
           <IconButton
             icon={Undo2}
@@ -314,6 +325,10 @@ export function ReviewScreen({
             onClick={() => undo(true)}
           />
           {onShowList && <IconButton icon={List} label="Show as list" onClick={onShowList} />}
+          <ReviewOrderMenu
+            hasInside={inside !== undefined}
+            onChange={() => void review.restart()}
+          />
           <IconButton
             icon={Info}
             label={showDetails ? 'Hide details' : 'Show details'}
@@ -381,6 +396,7 @@ export function ReviewScreen({
         <Progress value={done} max={total} label="Files reviewed" />
         {playful && current && <Companion value={done} max={total} />}
       </div>
+      {inside}
       {notice && <div className="px-6 pt-3">{notice}</div>}
 
       {/* Tells screen readers about each new file. */}

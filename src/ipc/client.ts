@@ -8,11 +8,14 @@ import type { Destination } from './generated/Destination';
 import type { DuplicateGroup } from './generated/DuplicateGroup';
 import type { DuplicateProgress } from './generated/DuplicateProgress';
 import type { EngineSettings } from './generated/EngineSettings';
+import type { FileGroup } from './generated/FileGroup';
 import type { FilePage } from './generated/FilePage';
 import type { FileQuery } from './generated/FileQuery';
 import type { FileType } from './generated/FileType';
 import type { Folder } from './generated/Folder';
+import type { FolderSizeEvent } from './generated/FolderSizeEvent';
 import type { InvalidName } from './generated/InvalidName';
+import type { ListOrder } from './generated/ListOrder';
 import type { LiveGlassLook } from './generated/LiveGlassLook';
 import type { Recovery } from './generated/Recovery';
 import type { ReviewQueue } from './generated/ReviewQueue';
@@ -20,7 +23,6 @@ import type { Rule } from './generated/Rule';
 import type { RuleInput } from './generated/RuleInput';
 import type { RulePlan } from './generated/RulePlan';
 import type { ScanEvent } from './generated/ScanEvent';
-import type { SortBy } from './generated/SortBy';
 import type { Subfolder } from './generated/Subfolder';
 import type { Summary } from './generated/Summary';
 import type { TextPreview } from './generated/TextPreview';
@@ -61,11 +63,18 @@ export const api = {
   /** Resolves to null if the file isn't text after all. */
   textPreview: (id: number, download: boolean) =>
     invoke<TextPreview | null>('text_preview', { id, download }),
-  listFiles: (query: FileQuery, sort: SortBy, descending: boolean, offset: number) =>
-    invoke<FilePage>('files_page', { query, sort, descending, offset }),
+  listFiles: (query: FileQuery, order: ListOrder, offset: number) =>
+    invoke<FilePage>('files_page', { query, order, offset }),
+  /** Of the whole list, in its order. */
+  listGroups: (query: FileQuery, order: ListOrder) =>
+    invoke<FileGroup[]>('files_groups', { query, order }),
   allFileIds: (query: FileQuery) => invoke<number[]>('files_ids', { query }),
   subfolders: (folderId: number, within: string) =>
     invoke<Subfolder[]>('subfolders', { folderId, within }),
+  /** Sizes arrive as events, see `onFolderSize`. Resolves when all are done. */
+  measureFolders: (folderId: number, within: string) =>
+    invoke<void>('folder_sizes', { folderId, within }),
+  stopMeasuring: () => invoke<void>('folder_sizes_stop'),
   fileTypes: (folderId: number | null) => invoke<FileType[]>('file_types', { folderId }),
 
   /** `confirmed` has to be the summary the user agreed to. */
@@ -123,6 +132,8 @@ function on<Payload>(event: string, handler: (payload: Payload) => void): () => 
 }
 
 export const onScan = (handler: (event: ScanEvent) => void) => on('scan', handler);
+export const onFolderSize = (handler: (size: FolderSizeEvent) => void) =>
+  on('folder-size', handler);
 export const onDuplicateProgress = (handler: (progress: DuplicateProgress) => void) =>
   on('duplicates', handler);
 

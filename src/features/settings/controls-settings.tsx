@@ -2,7 +2,8 @@ import { Check, Clock, SkipForward } from 'lucide-react';
 import { useId } from 'react';
 import { GlassBar } from '@/components/glass-bar';
 import { Segmented } from '@/components/segmented';
-import { type Clarity, setPreferences, usePreferences } from '@/lib/preferences';
+import { Select } from '@/components/select';
+import { type Clarity, type Preferences, setPreferences, usePreferences } from '@/lib/preferences';
 import { iconUrl } from '@/themes/icons';
 import { ChoicePicker } from './choice-picker';
 import { GlassSettings } from './glass-settings';
@@ -12,6 +13,13 @@ const clarityOptions: readonly { value: Clarity; label: string }[] = [
   { value: 'clear', label: 'Clearest' },
   { value: 'balanced', label: 'Balanced' },
   { value: 'tinted', label: 'Tinted' },
+];
+
+const folderOrderOptions: readonly { value: Preferences['folderOrder']; label: string }[] = [
+  { value: 'added', label: 'Added first' },
+  { value: 'name', label: 'Name' },
+  { value: 'size', label: 'Largest' },
+  { value: 'left', label: 'Most to review' },
 ];
 
 const scene = (
@@ -33,7 +41,7 @@ const page = <rect x="8" y="6" width="104" height="52" rx="5" className="fill-su
 
 /** What the floating buttons and the sidebar look like. */
 export function ControlsSettings() {
-  const { surface, clarity, bar, sidebar, transparency } = usePreferences();
+  const { surface, clarity, bar, sidebar, folderOrder, transparency } = usePreferences();
   const id = useId();
   return (
     <>
@@ -186,6 +194,14 @@ export function ControlsSettings() {
           },
         ]}
       />
+      <Setting id={`${id}-folders`} label="Folders in the sidebar" hint="What comes first.">
+        <Select
+          aria-labelledby={`${id}-folders`}
+          value={folderOrder}
+          options={folderOrderOptions}
+          onValueChange={(next) => setPreferences({ folderOrder: next })}
+        />
+      </Setting>
     </>
   );
 }

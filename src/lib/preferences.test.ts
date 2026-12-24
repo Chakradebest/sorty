@@ -21,6 +21,12 @@ const defaults = {
   folderColors: {},
   confirmTrash: false,
   showDetails: true,
+  folderView: 'review',
+  insideFolders: true,
+  listSort: 'modified',
+  listDescending: true,
+  listGroup: 'none',
+  folderOrder: 'added',
 };
 
 describe('parsePreferences', () => {
@@ -49,6 +55,12 @@ describe('parsePreferences', () => {
       folderColors: { 'C:\\Photos': '#00ff00' },
       confirmTrash: true,
       showDetails: false,
+      folderView: 'list',
+      insideFolders: false,
+      listSort: 'size',
+      listDescending: false,
+      listGroup: 'kind',
+      folderOrder: 'size',
     };
     expect(parsePreferences(JSON.stringify(saved))).toEqual(saved);
   });

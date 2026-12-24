@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import { DropdownMenu as Radix } from 'radix-ui';
 import type { KeyboardEventHandler, ReactElement, ReactNode } from 'react';
 import { playGlass } from '@/lib/glass-sounds';
@@ -83,6 +83,81 @@ export function MenuItem({
       </span>
       {shortcut && <kbd className="font-text text-caption text-text-2">{shortcut}</kbd>}
     </Radix.Item>
+  );
+}
+
+interface MenuChoiceProps<Value extends string> {
+  label: string;
+  value: Value;
+  options: readonly { value: Value; label: string }[];
+  onChange: (value: Value) => void;
+}
+
+const choice =
+  'flex min-h-control items-center gap-2 rounded-control py-1 pr-3 pl-2 outline-none data-highlighted:bg-hover data-[state=checked]:font-strong';
+
+/** One of several. The menu stays open, so more than one thing can be set. */
+export function MenuChoice<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: MenuChoiceProps<Value>) {
+  return (
+    <Radix.RadioGroup
+      aria-label={label}
+      value={value}
+      onValueChange={(next) => {
+        const option = options.find((candidate) => candidate.value === next);
+        if (option) onChange(option.value);
+      }}
+    >
+      <Radix.Label className="px-2 pt-1 pb-0.5 text-caption text-text-2">{label}</Radix.Label>
+      {options.map((option) => (
+        <Radix.RadioItem
+          key={option.value}
+          value={option.value}
+          onSelect={(event) => event.preventDefault()}
+          className={choice}
+        >
+          <Mark />
+          {option.label}
+        </Radix.RadioItem>
+      ))}
+    </Radix.RadioGroup>
+  );
+}
+
+/** On or off. The menu stays open. */
+export function MenuSwitch({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Radix.CheckboxItem
+      checked={checked}
+      onCheckedChange={onChange}
+      onSelect={(event) => event.preventDefault()}
+      className={choice}
+    >
+      <Mark />
+      {children}
+    </Radix.CheckboxItem>
+  );
+}
+
+function Mark() {
+  return (
+    <span className="size-4 shrink-0">
+      <Radix.ItemIndicator>
+        <Check aria-hidden size={16} strokeWidth={2} />
+      </Radix.ItemIndicator>
+    </span>
   );
 }
 

@@ -17,13 +17,16 @@ import { FolderColorMenu } from '@/components/folder-color-menu';
 import { Glass } from '@/components/glass';
 import { SidebarItem } from '@/components/sidebar-item';
 import { TextField } from '@/components/text-field';
+import type { Path } from '@/features/folders/place';
+import { inOrder } from '@/features/folders/sidebar-order';
 import type { FoldersState } from '@/features/folders/use-folders';
 import type { FileQuery } from '@/ipc/generated/FileQuery';
 import { formatCount } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences';
 
 export type View =
-  | { screen: 'folder' | 'files'; id: number }
+  /** One by one, or as a list. `path` leads to a folder inside it. */
+  | { screen: 'folder' | 'files'; id: number; path?: Path }
   | { screen: 'set'; title: string; query: FileQuery; startAt?: number | undefined; back: View }
   | {
       screen:
@@ -58,7 +61,7 @@ export function Sidebar({
   const searchField = useRef<HTMLInputElement>(null);
   // The compact sidebar has a field beside it while it is in use.
   const [searching, setSearching] = useState(false);
-  const { sidebar, folderColors } = usePreferences();
+  const { sidebar, folderColors, folderOrder } = usePreferences();
   const compact = sidebar === 'rail';
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
@@ -93,7 +96,7 @@ export function Sidebar({
         <nav aria-label="Main" className="flex">
           <Flow
             axis="y"
-            selected={`${view.screen} ${'id' in view ? view.id : ''} ${folders.list.length} ${compact}`}
+            selected={`${view.screen} ${'id' in view ? view.id : ''} ${folders.list.length} ${compact} ${folderOrder}`}
             className={`nav-list flex shrink-0 flex-col overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2 ${compact ? 'w-15 gap-2' : 'w-sidebar gap-6'}`}
           >
             {compact ? (
@@ -115,7 +118,7 @@ export function Sidebar({
               >
                 Folders
               </h2>
-              {folders.list.map((folder) => {
+              {inOrder(folders.list, folderOrder).map((folder) => {
                 const count = folders.scans.get(folder.id) ?? folder.pending;
                 return (
                   <FolderColorMenu key={folder.id} path={folder.path} name={folder.name}>

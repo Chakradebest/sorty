@@ -21,7 +21,11 @@ const BATCH: usize = 5000;
 
 /// True for what the file manager hides. Windows' own system files are never shown.
 #[cfg(windows)]
-fn is_left_out(_name: &std::ffi::OsStr, metadata: &Metadata, include_hidden: bool) -> bool {
+pub(crate) fn is_left_out(
+    _name: &std::ffi::OsStr,
+    metadata: &Metadata,
+    include_hidden: bool,
+) -> bool {
     use std::os::windows::fs::MetadataExt;
     const HIDDEN: u32 = 0x2;
     const SYSTEM: u32 = 0x4;
@@ -35,7 +39,11 @@ fn is_left_out(_name: &std::ffi::OsStr, metadata: &Metadata, include_hidden: boo
 
 /// True for names that start with a dot, which file managers hide.
 #[cfg(not(windows))]
-fn is_left_out(name: &std::ffi::OsStr, _metadata: &Metadata, include_hidden: bool) -> bool {
+pub(crate) fn is_left_out(
+    name: &std::ffi::OsStr,
+    _metadata: &Metadata,
+    include_hidden: bool,
+) -> bool {
     let name = name.as_encoded_bytes();
     name == b".DS_Store" || (!include_hidden && name.starts_with(b"."))
 }
