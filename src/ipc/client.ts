@@ -98,6 +98,8 @@ export const api = {
   planRules: () => invoke<RulePlan>('rules_plan'),
   applyRules: (plan: number) => invoke<BatchResult>('rules_apply', { plan }),
 
+  /** Keeps a choice of the interface. See lib/memory.ts. */
+  remember: (key: string, value: string) => invoke<void>('memory_save', { key, value }),
   getSettings: () => invoke<EngineSettings>('settings_get'),
   setSettings: (settings: EngineSettings) => invoke<void>('settings_set', { settings }),
   setIncludeSubfolders: (id: number, include: boolean) =>

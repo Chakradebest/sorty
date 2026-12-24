@@ -1,4 +1,4 @@
-## New in 0.2.0
+## New in 0.2
 
 - **See how big folders are.** A folder now shows the folders inside it, each with the size
   of everything in it. Click one to go in, and use the path at the top, `Alt+↑` or the back
@@ -7,6 +7,8 @@
   remembers which one you like.
 - **Sort and group everything your way.** By date, size, name, type, kind, folder or what
   you decided. The order of reviewing, duplicates and the sidebar can be chosen too.
+- **Fixed:** your theme and other settings stay after closing Sorty or restarting the
+  computer.
 - **Fixed:** changing the app icon works on PCs where Windows shortens folder names.
 
 ## Download

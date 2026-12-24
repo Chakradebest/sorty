@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rusqlite::{OptionalExtension, params};
 
 use crate::{Engine, Result};
@@ -145,6 +147,31 @@ impl Engine {
         Ok(())
     }
 
+    /// Everything the interface keeps, by key.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub fn interface_memory(&self) -> Result<BTreeMap<String, String>> {
+        let database = self.database();
+        let mut query = database.prepare(
+            "SELECT substr(key, length('interface.') + 1), value FROM settings
+             WHERE key LIKE 'interface.%'",
+        )?;
+        let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Keeps something for the interface. It survives [`Engine::forget_everything`]:
+    /// how Sorty looks says nothing about the user's files.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the database does.
+    pub fn remember_for_interface(&self, key: &str, value: &str) -> Result<()> {
+        self.store_value(&format!("interface.{key}"), value)
+    }
+
     /// Includes or leaves out a folder's subfolders from the next scan on.
     ///
     /// # Errors
@@ -169,7 +196,8 @@ impl Engine {
         self.database().execute_batch(
             "BEGIN;
              DELETE FROM operations; DELETE FROM rules; DELETE FROM hashes;
-             DELETE FROM folders; DELETE FROM destinations; DELETE FROM settings;
+             DELETE FROM folders; DELETE FROM destinations;
+             DELETE FROM settings WHERE key NOT LIKE 'interface.%';
              COMMIT;",
         )?;
         *history = crate::operations::History::default();

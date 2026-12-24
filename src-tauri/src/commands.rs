@@ -495,6 +495,23 @@ pub async fn rules_apply(app: AppHandle, plan: i64) -> Result<BatchResult> {
     batch(app, move |state| state.engine.apply_plan(plan)).await
 }
 
+/// What the interface may keep, and how much of it. See src/lib/memory.ts.
+const MEMORY_KEYS: [&str; 3] = ["sorty.appearance", "sorty.habits", "sorty.best-run"];
+const LARGEST_MEMORY: usize = 1024 * 1024;
+
+#[tauri::command]
+pub async fn memory_save(app: AppHandle, key: String, value: String) -> Result<()> {
+    if !MEMORY_KEYS.contains(&key.as_str()) || value.len() > LARGEST_MEMORY {
+        return Err(AppError::Internal {
+            detail: "this can't be kept".into(),
+        });
+    }
+    run(app, move |state| {
+        state.engine.remember_for_interface(&key, &value)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn settings_get(app: AppHandle) -> Result<EngineSettings> {
     run(app, |state| Ok(state.engine.settings()?.into())).await

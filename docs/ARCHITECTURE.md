@@ -212,7 +212,7 @@ pub enum AppError {
 
 Errors carry codes and the interface owns the wording. `rules_plan` returns a plan ID, and `rules_apply` accepts only that ID, once, so what runs is exactly what was shown. Actions on several files must send back the count and size the user agreed to, and are refused if either has changed.
 
-**Appearance settings** (theme, transparency) are the one exception to Rust owning the data. They stay in the web view's storage so they apply before the first paint, without a flash.
+**Appearance settings** are read from the web view's storage, so they apply before the first paint, without a flash. That storage is emptied without warning when its files are damaged, so `src/lib/memory.ts` also saves every change to the database, and `window::create` hands the saved values to the page before it runs. At every start, the database counts.
 
 **Interface state.** Rust owns the truth. The interface holds the current file, the next two for preloading, and one page of any list. It never receives the whole index. Decisions wait for the journal commit (a few milliseconds) before the card leaves, so the screen never shows something that didn't happen. Slow cross-drive moves continue as visible jobs.
 

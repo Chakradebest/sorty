@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Sorty",
         "width": 1200,
         "height": 780,

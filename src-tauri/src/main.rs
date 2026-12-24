@@ -15,13 +15,16 @@ use tauri::{App, Manager, WindowEvent};
 use crate::state::AppState;
 
 fn main() {
-    let result = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if own_data().is_none() {
         // Must be the first plugin, so a second launch exits before doing anything else.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(main) = app.get_webview_window(window::MAIN) {
                 window::bring_to_front(&main);
             }
-        }))
+        }));
+    }
+    let result = builder
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol(preview::SCHEME, preview::serve)
         .invoke_handler(tauri::generate_handler![
@@ -56,6 +59,7 @@ fn main() {
             commands::folders_list,
             commands::icon_get,
             commands::icon_set,
+            commands::memory_save,
             commands::name_check,
             commands::recovery_report,
             commands::redo,
@@ -77,10 +81,9 @@ fn main() {
             let data = data_folder(app)?;
             std::fs::create_dir_all(&data)?;
             let (engine, report) = Engine::open(&data.join("sorty.db"), Options::default())?;
+            let memory = engine.interface_memory().unwrap_or_default();
             app.manage(AppState::new(engine, &report));
-            let main = app
-                .get_webview_window(window::MAIN)
-                .ok_or("the main window is missing from tauri.conf.json")?;
+            let main = window::create(app, &memory)?;
             window::prepare(&main);
             if let Ok(Some(name)) = app.state::<AppState>().engine.stored(icon::SETTING) {
                 icon::show(&main, &name);
@@ -113,11 +116,12 @@ fn main() {
     }
 }
 
+/// Lets a development build run beside the real one without sharing data.
+fn own_data() -> Option<PathBuf> {
+    let folder = std::env::var_os("SORTY_DATA").filter(|_| cfg!(debug_assertions));
+    folder.map(PathBuf::from)
+}
+
 fn data_folder(app: &App) -> tauri::Result<PathBuf> {
-    // Lets a development build run beside the real one without sharing data.
-    #[cfg(debug_assertions)]
-    if let Some(folder) = std::env::var_os("SORTY_DATA") {
-        return Ok(folder.into());
-    }
-    app.path().app_local_data_dir()
+    own_data().map_or_else(|| app.path().app_local_data_dir(), Ok)
 }

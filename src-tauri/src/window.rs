@@ -1,14 +1,32 @@
 //! Main window setup: first show, and the native half of the title bar.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
-use tauri::WebviewWindow;
+use tauri::{App, WebviewWindow, WebviewWindowBuilder};
 
 pub const MAIN: &str = "main";
 
 /// The interface shows the window after its first paint. If it can't, the
 /// window still has to appear, or Sorty would be running with nothing visible.
 const SHOW_FALLBACK: Duration = Duration::from_secs(5);
+
+/// Opens the window that tauri.conf.json describes. The interface finds what it kept
+/// already there, so it's drawn in the right colors from the first moment.
+pub fn create(
+    app: &App,
+    memory: &BTreeMap<String, String>,
+) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
+    let windows = &app.config().app.windows;
+    let config = windows
+        .iter()
+        .find(|window| window.label == MAIN)
+        .ok_or("the main window is missing from tauri.conf.json")?;
+    let memory = serde_json::to_string(memory)?;
+    Ok(WebviewWindowBuilder::from_config(app.handle(), config)?
+        .initialization_script(format!("window.__SORTY_MEMORY__ = {memory};"))
+        .build()?)
+}
 
 pub fn prepare(window: &WebviewWindow) {
     #[cfg(windows)]

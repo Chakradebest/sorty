@@ -140,6 +140,7 @@ function backend({
         'name_check',
         'destinations_recent',
         'live_glass',
+        'memory_save',
         ...quiet,
       ].includes(command)
     ) {

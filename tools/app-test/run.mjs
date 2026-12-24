@@ -5,10 +5,11 @@
 //
 // Windows only. Needs Python with Pillow for the demo files; ffmpeg adds a video.
 // Only the copy of Sorty built here is ever started or stopped.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { DEMO, PORT, ROOT, sleep } from './harness.mjs';
+import { run, start, stop } from './app.mjs';
+import { DEMO, sleep, until } from './harness.mjs';
 
 /** Which demo files each suite needs, as demo.py calls them. */
 const suites = {
@@ -20,40 +21,9 @@ const suites = {
   controls: ['pockets'],
   frost: ['pockets'],
   smoothness: ['pockets'],
+  memory: [],
 };
 const here = fileURLToPath(new URL('./', import.meta.url));
-const program = `${ROOT}target/debug/sorty.exe`;
-
-function run(command, args, quiet = true) {
-  const { status, stdout, stderr } = spawnSync(command, args, {
-    cwd: ROOT,
-    encoding: 'utf8',
-    stdio: quiet ? 'pipe' : 'inherit',
-  });
-  if (status !== 0) throw new Error(`${command} ${args.join(' ')}\n${stdout ?? ''}${stderr ?? ''}`);
-}
-
-function stop() {
-  const path = program.replaceAll('/', '\\');
-  run('powershell', [
-    '-NoProfile',
-    '-Command',
-    `Get-Process sorty -ErrorAction SilentlyContinue | Where-Object Path -eq '${path}' | Stop-Process -Force; exit 0`,
-  ]);
-}
-
-function start() {
-  spawn(program, {
-    cwd: ROOT,
-    detached: true,
-    stdio: 'ignore',
-    env: {
-      ...process.env,
-      SORTY_DATA: `${DEMO}data`,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
-    },
-  }).unref();
-}
 
 async function prepare(parts) {
   stop();
@@ -61,7 +31,9 @@ async function prepare(parts) {
   run('python', [`${here}demo.py`, 'files', ...parts]);
   // The first start makes the database that the folders are then added to.
   start();
-  while (!existsSync(`${DEMO}data/sorty.db`)) await sleep(200);
+  if (!(await until(() => existsSync(`${DEMO}data/sorty.db`), 20_000))) {
+    throw new Error('Sorty did not start.');
+  }
   await sleep(2500);
   stop();
   await sleep(800);

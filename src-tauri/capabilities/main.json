@@ -37,6 +37,7 @@
     "allow-folder-rescan",
     "allow-folder-set-subfolders",
     "allow-folders-list",
+    "allow-memory-save",
     "allow-name-check",
     "allow-recovery-report",
     "allow-redo",

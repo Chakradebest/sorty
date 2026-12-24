@@ -34,6 +34,7 @@ fn main() {
         "folders_list",
         "icon_get",
         "icon_set",
+        "memory_save",
         "name_check",
         "recovery_report",
         "redo",

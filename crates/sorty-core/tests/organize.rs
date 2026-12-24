@@ -10,8 +10,8 @@ use std::time::{Duration, SystemTime};
 
 use common::{World, listing, write};
 use sorty_core::{
-    ActivityKind, ActivityStatus, Decision, Error, FileFilter, FileState, PageRequest, ReviewOrder,
-    RuleDraft, Settings, Sort,
+    ActivityKind, ActivityStatus, Decision, Error, FileFilter, FileState, Options, PageRequest,
+    ReviewOrder, RuleDraft, Settings, Sort,
 };
 
 fn page(world: &World, filter: FileFilter, sort: Sort) -> Vec<String> {
@@ -393,4 +393,24 @@ fn forgetting_everything_keeps_the_files() {
     assert!(world.engine.folders().unwrap().is_empty() && world.engine.rules().unwrap().is_empty());
     assert!(matches!(world.engine.undo(), Err(Error::NothingToUndo)));
     assert_eq!(listing(&world.sorted), ["a.txt"]);
+}
+
+#[test]
+fn the_look_of_the_app_outlives_a_restart_and_starting_over() {
+    let world = World::new(&["a.txt"]);
+    let engine = &world.engine;
+    engine
+        .remember_for_interface("sorty.appearance", "light")
+        .unwrap();
+    engine
+        .remember_for_interface("sorty.appearance", "dark")
+        .unwrap();
+    engine.store_value("other", "gone").unwrap();
+    engine.forget_everything().unwrap();
+    assert_eq!(engine.stored("other").unwrap(), None);
+    // As after a crash: opened again while nothing was closed properly.
+    let (again, _) = common::open(world.dir.path(), Options::default());
+    let kept = again.interface_memory().unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept["sorty.appearance"], "dark");
 }

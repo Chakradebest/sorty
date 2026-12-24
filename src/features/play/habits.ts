@@ -1,4 +1,5 @@
 import type { ReviewFile } from '@/ipc/generated/ReviewFile';
+import { recall, remember } from '@/lib/memory';
 
 /**
  * Remembers where each kind of file goes, to point out the likely folder. Just
@@ -16,7 +17,7 @@ type Habits = Record<string, Record<string, number>>;
 
 function load(): Habits {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    const saved: unknown = JSON.parse(recall(STORAGE_KEY) ?? '{}');
     return typeof saved === 'object' && saved !== null ? (saved as Habits) : {};
   } catch {
     return {};
@@ -32,7 +33,7 @@ export function learn(file: Pick<ReviewFile, 'name'>, destination: number): void
   const known = Object.entries(habits[kind] ?? {}).map(([id, count]) => [id, count * FADE]);
   const counts: Record<string, number> = Object.fromEntries(known);
   counts[destination] = (counts[destination] ?? 0) + 1;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...habits, [kind]: counts }));
+  remember(STORAGE_KEY, JSON.stringify({ ...habits, [kind]: counts }));
 }
 
 /** The folder this file most likely belongs in, or null if there's no clear habit. */

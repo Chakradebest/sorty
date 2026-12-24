@@ -4,10 +4,11 @@ import type { SortBy } from '@/ipc/generated/SortBy';
 import { isColor, noOwnColors, type OwnColors, personalize } from '@/themes/personal';
 import { type Theme as ColorTheme, defaultTheme, findTheme, themes } from '@/themes/themes';
 import { isLight } from './edition';
+import { recall, remember } from './memory';
 
 /**
- * These settings live in the web view's own storage, not the database, so
- * they can be applied before the first paint without waiting for the backend.
+ * These settings can be read without waiting for the backend, so they apply before the
+ * first paint. See lib/memory.ts for how they last.
  */
 export const modes = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof modes)[number];
@@ -150,7 +151,7 @@ const defaults: Preferences = {
   folderOrder: 'added',
 };
 const listeners = new Set<() => void>();
-let current = forEdition(parsePreferences(localStorage.getItem(STORAGE_KEY)));
+let current = forEdition(parsePreferences(recall(STORAGE_KEY)));
 
 /** The light version has no glass and no effects to turn on. */
 function forEdition(preferences: Preferences): Preferences {
@@ -275,7 +276,7 @@ export function getPreferences(): Preferences {
 
 export function setPreferences(change: Partial<Preferences>): void {
   current = forEdition({ ...current, ...change });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  remember(STORAGE_KEY, JSON.stringify(current));
   for (const listener of listeners) listener();
 }
 

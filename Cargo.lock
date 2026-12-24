@@ -2925,9 +2925,10 @@ dependencies = [
 
 [[package]]
 name = "sorty"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
+ "serde_json",
  "sorty-core",
  "sorty-platform",
  "tauri",
@@ -2939,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "sorty-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "blake3",
  "rusqlite",
@@ -2950,7 +2951,7 @@ dependencies = [
 
 [[package]]
 name = "sorty-platform"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "libc",
  "objc2-foundation",

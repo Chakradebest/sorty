@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { recall, remember } from '@/lib/memory';
 
 /** Decisions made without a long pause in between. */
 export interface Run {
@@ -13,7 +14,7 @@ export interface Run {
 const PAUSE = 8000;
 const STORAGE_KEY = 'sorty.best-run';
 
-const saved = Number(localStorage.getItem(STORAGE_KEY));
+const saved = Number(recall(STORAGE_KEY));
 let current: Run = { length: 0, best: Number.isSafeInteger(saved) ? saved : 0, longest: 0 };
 let ending: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
@@ -29,7 +30,7 @@ export function extendRun(): Run {
   ending = setTimeout(endRun, PAUSE);
   const length = current.length + 1;
   const best = Math.max(current.best, length);
-  if (best > current.best) localStorage.setItem(STORAGE_KEY, String(best));
+  if (best > current.best) remember(STORAGE_KEY, String(best));
   update({ length, best, longest: Math.max(current.longest, length) });
   return current;
 }
