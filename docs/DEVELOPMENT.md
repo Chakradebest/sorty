@@ -57,8 +57,8 @@ enough to need Git LFS; the largest is under 1 MB.
 
 ## Release
 
-1. Change `version` in `package.json`, `Cargo.toml` and `src-tauri/tauri.conf.json`, and
-   describe what's new in `docs/RELEASE_NOTES.md`.
+1. Change `version` in `package.json` and `Cargo.toml`, run `npm install` and `cargo check`
+   to update the lock files, and describe what's new in `docs/RELEASE_NOTES.md`.
 2. Push, and wait until **Checks** is green on the **Actions** tab.
 3. Open **Release** there and choose **Run workflow**. It builds installers for all three
    systems and puts them in a draft that only you can see.

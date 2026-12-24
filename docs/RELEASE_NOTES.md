@@ -1,3 +1,16 @@
+## New in 0.2.0
+
+- **See how big folders are.** A folder now shows the folders inside it, each with the size
+  of everything in it. Click one to go in, and use the path at the top, `Alt+↑` or the back
+  button of your mouse to come out.
+- **One by one, or as a list.** A switch at the top changes between them, and Sorty
+  remembers which one you like.
+- **Sort and group everything your way.** By date, size, name, type, kind, folder or what
+  you decided. The order of reviewing, duplicates and the sidebar can be chosen too.
+- **Fixed:** changing the app icon works on PCs where Windows shortens folder names.
+
+## Download
+
 Pick the file for your computer, open it, and Sorty is ready.
 
 | Your computer | Sorty | Sorty Light |
